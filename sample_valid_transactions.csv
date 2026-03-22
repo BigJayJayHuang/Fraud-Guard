@@ -1,0 +1,5 @@
+transaction_id,transaction_time,amount
+TXN-001,0,120.50
+TXN-002,1,750.00
+TXN-003,2,300.25
+TXN-004,3,1200.00

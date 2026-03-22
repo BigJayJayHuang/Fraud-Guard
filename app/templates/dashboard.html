@@ -236,18 +236,66 @@
             </section>
 
             <section class="section-row">
-                <div class="section-box">
-                    <h2>Upload Area</h2>
-                    <p>This section will allow users to upload a CSV transaction file.</p>
-                    <p>In the next task, this box will contain the upload form and validation messages.</p>
-                </div>
+    <div class="section-box">
+        <h2>Upload CSV File</h2>
+        <p>Upload a transaction dataset for fraud analysis.</p>
 
-                <div class="section-box">
-                    <h2>Results Display</h2>
-                    <p>This section will show uploaded file name, rows processed, and flagged transactions.</p>
-                    <p>It is currently a placeholder for later backend integration.</p>
+        <form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data" style="margin-top: 16px;">
+            <div style="margin-bottom: 14px;">
+                <label for="file" style="display: block; font-weight: bold; margin-bottom: 8px;">Choose CSV file</label>
+                <input type="file" name="file" id="file" accept=".csv" required>
+            </div>
+
+            <div style="margin-bottom: 14px;">
+                <p style="font-size: 14px; color: #6b7280;">
+                    Accepted format: CSV only
+                </p>
+                <p style="font-size: 14px; color: #6b7280;">
+                    Required columns: transaction_id, transaction_time, amount
+                </p>
+            </div>
+
+            <button type="submit" class="btn">Upload File</button>
+        </form>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div style="margin-top: 18px;">
+                    {% for category, message in messages %}
+                        <div style="
+                            padding: 12px;
+                            border-radius: 8px;
+                            margin-bottom: 10px;
+                            {% if category == 'success' %}
+                                background-color: #dcfce7;
+                                color: #166534;
+                            {% else %}
+                                background-color: #fee2e2;
+                                color: #991b1b;
+                            {% endif %}
+                        ">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
                 </div>
-            </section>
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="section-box">
+        <h2>Upload Results</h2>
+
+        {% if upload_result %}
+            <p><strong>File Name:</strong> {{ upload_result.filename }}</p>
+            <p><strong>Status:</strong> {{ upload_result.status }}</p>
+            <p><strong>Rows Processed:</strong> {{ upload_result.rows_processed }}</p>
+            <p><strong>Flagged Transactions:</strong> {{ upload_result.flagged_count }}</p>
+        {% else %}
+            <p>No upload processed yet.</p>
+            <p>The result summary will appear here after a successful upload.</p>
+        {% endif %}
+    </div>
+</section>
 
             <section class="table-section">
                 <h2>Recent Flagged Transactions</h2>
@@ -262,22 +310,28 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for item in flagged_transactions %}
-                        <tr>
-                            <td>{{ item.transaction_id }}</td>
-                            <td>{{ item.amount }}</td>
-                            <td>{{ item.risk_score }}</td>
-                            <td>
-                                {% if item.severity == "High" %}
-                                    <span class="badge badge-high">{{ item.severity }}</span>
-                                {% else %}
-                                    <span class="badge badge-medium">{{ item.severity }}</span>
-                                {% endif %}
-                            </td>
-                            <td><a class="btn" href="#">View</a></td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
+    {% if flagged_transactions %}
+        {% for item in flagged_transactions %}
+        <tr>
+            <td>{{ item.transaction_id }}</td>
+            <td>{{ item.amount }}</td>
+            <td>{{ item.risk_score }}</td>
+            <td>
+                {% if item.severity == "High" %}
+                    <span class="badge badge-high">{{ item.severity }}</span>
+                {% else %}
+                    <span class="badge badge-medium">{{ item.severity }}</span>
+                {% endif %}
+            </td>
+            <td><a class="btn" href="#">View</a></td>
+        </tr>
+        {% endfor %}
+    {% else %}
+        <tr>
+            <td colspan="5">No flagged transactions to display.</td>
+        </tr>
+    {% endif %}
+</tbody>
                 </table>
             </section>
         </main>
