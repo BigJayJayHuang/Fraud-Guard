@@ -1,0 +1,41 @@
+from flask import Flask, request, jsonify
+import pandas as pd
+
+from app.services.fraud_detection_service import detect_fraud
+
+app = Flask(__name__)
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    return jsonify({"status": "ok"}), 200
+
+
+@app.route("/api/detect", methods=["POST"])
+def detect():
+    if "file" not in request.files:
+        return jsonify({"error": "No file uploaded"}), 400
+
+    file = request.files["file"]
+
+    if not file.filename.lower().endswith(".csv"):
+        return jsonify({"error": "Only CSV files are supported"}), 400
+
+    try:
+        df = pd.read_csv(file)
+        result_df = detect_fraud(df)
+
+        flagged_rows = result_df[result_df["is_anomaly"]].to_dict(orient="records")
+
+        return jsonify({
+            "total_rows": len(result_df),
+            "flagged_count": int(result_df["is_anomaly"].sum()) if "is_anomaly" in result_df.columns else 0,
+            "flagged_rows": flagged_rows
+        }), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+if __name__ == "__main__":
+    app.run(debug=True)

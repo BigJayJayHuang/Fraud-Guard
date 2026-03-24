@@ -79,7 +79,7 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
 
     # Rule 2: Unusual transaction hour
     result_df["hour"] = result_df["timestamp"].dt.hour
-    unusual_hour_mask = result_df["hour"].between(0, 4)
+    unusual_hour_mask = result_df["hour"].between(0, 5)
 
     # Rule 3: High frequency within same hour by same account
     result_df["hour_bucket"] = result_df["timestamp"].dt.floor("h")
