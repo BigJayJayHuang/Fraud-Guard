@@ -50,3 +50,5 @@ results/
 
 # Frontend dependencies
 node_modules/
+# Kaggle raw datasets
+/data/raw/
