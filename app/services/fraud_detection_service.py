@@ -131,3 +131,71 @@ def detect_fraud_from_csv(file_path: str) -> pd.DataFrame:
     """
     df = pd.read_csv(file_path)
     return detect_fraud(df)
+
+
+def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict:
+    """
+    Run fraud detection and format results for the /detect endpoint.
+
+    Args:
+        df: Input transactions dataframe
+        include_all: if True, include all transactions; otherwise include only anomalies
+
+    Returns:
+        A JSON-serializable dict ready for Flask jsonify().
+    """
+    result_df = detect_fraud(df)
+
+    if result_df.empty:
+        return {
+            "summary": {
+                "total": 0,
+                "anomaly_count": 0,
+                "anomaly_rate": 0.0,
+            },
+            "results": [],
+        }
+
+    # ensure JSON-friendly types
+    if "timestamp" in result_df.columns:
+        result_df["timestamp"] = pd.to_datetime(result_df["timestamp"], errors="coerce")
+        result_df["timestamp"] = result_df["timestamp"].dt.strftime("%Y-%m-%dT%H:%M:%S")
+
+    # choose which rows to return
+    output_df = result_df if include_all else result_df[result_df["is_anomaly"]]
+
+    # columns we want the endpoint to return (stable contract for Jason)
+    cols = [
+        "transaction_id",
+        "timestamp",
+        "account_id",
+        "amount",
+        "transaction_type",
+        "merchant",
+        "is_anomaly",
+        "anomaly_score",
+        "anomaly_reason",
+    ]
+    existing_cols = [c for c in cols if c in output_df.columns]
+    records = output_df[existing_cols].to_dict(orient="records")
+
+    total = int(len(result_df))
+    anomaly_count = int(result_df["is_anomaly"].sum()) if "is_anomaly" in result_df.columns else 0
+    anomaly_rate = round((anomaly_count / total), 4) if total > 0 else 0.0
+
+    return {
+        "summary": {
+            "total": total,
+            "anomaly_count": anomaly_count,
+            "anomaly_rate": anomaly_rate,
+        },
+        "results": records,
+    }
+
+
+def detect_fraud_and_format_from_csv(file_path: str, include_all: bool = False) -> dict:
+    """
+    Load a CSV file, run fraud detection, and format output for the /detect endpoint.
+    """
+    df = pd.read_csv(file_path)
+    return detect_fraud_and_format(df, include_all=include_all)
