@@ -124,6 +124,7 @@ def create_app() -> Flask:
             upload_result=None,
             flagged_transactions=[],
             user=user,
+            required_columns=app.config["REQUIRED_COLUMNS"],
         )
 
     @app.get("/api/health")
@@ -136,6 +137,24 @@ def create_app() -> Flask:
             "status": "error",
             "message": "File is too large. Maximum size is 10 MB."
         }), 413
+
+    @app.get("/alerts")
+    @login_required
+    def alerts():
+        user = get_current_user()
+        return render_template("alerts.html", user=user)
+
+    @app.get("/reports")
+    @login_required
+    def reports():
+        user = get_current_user()
+        return render_template("reports.html", user=user)
+
+    @app.get("/history")
+    @login_required
+    def history():
+        user = get_current_user()
+        return render_template("history.html", user=user)
 
     return app
 

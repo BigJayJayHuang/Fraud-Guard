@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudGuard — Alerts</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background-color: #f3f4f6;
+      color: #1f2937;
+    }
+
+    .nav-link {
+      color: white;
+      text-decoration: none;
+      display: block;
+    }
+
+    .nav-link:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 220px;
+      background-color: #0f172a;
+      color: white;
+      padding: 24px 16px;
+    }
+
+    .sidebar h2 {
+      font-size: 20px;
+      margin-bottom: 28px;
+    }
+
+    .sidebar ul {
+      list-style: none;
+    }
+
+    .sidebar ul li {
+      margin-bottom: 18px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .main {
+      flex: 1;
+      padding: 28px;
+    }
+
+    .main h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      margin-bottom: 22px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding-top: 24px;
+      border-top: 1px solid #1e293b;
+    }
+
+    .sidebar-user {
+      font-size: 14px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+
+    .sidebar-user strong {
+      color: white;
+    }
+
+    .logout-btn {
+      display: block;
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 14px;
+      color: #f87171;
+      background: rgba(248, 113, 113, 0.1);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+
+    .logout-btn:hover {
+      background: rgba(248, 113, 113, 0.2);
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+      }
+
+      .main {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <aside class="sidebar" style="display:flex;flex-direction:column;">
+      <h2>FraudGuard</h2>
+      <ul>
+        <li><a href="/" class="nav-link">Dashboard</a></li>
+        <li><a href="/#upload-section" class="nav-link">Upload</a></li>
+        <li><a href="/alerts" class="nav-link">Alerts</a></li>
+        <li><a href="/reports" class="nav-link">Reports</a></li>
+        <li><a href="/history" class="nav-link">Transaction History</a></li>
+      </ul>
+      <div class="sidebar-bottom">
+        <div class="sidebar-user">Signed in as <strong>{{ user.username }}</strong></div>
+        <a href="/logout" class="logout-btn">Sign Out</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <h1>Alerts</h1>
+      <p class="subtitle">View and manage fraud alerts</p>
+
+      <div class="card">
+        <p style="color:#6b7280;">No alerts to display yet. Alerts will appear here when suspicious transactions are detected.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
