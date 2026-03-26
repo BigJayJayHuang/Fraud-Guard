@@ -1,0 +1,5 @@
+transaction_id,amount,timestamp,merchant,location,channel
+TXN-2001,70.25,2026-03-22 08:00:00,Walmart,Durham,online
+TXN-2002,640.10,2026-03-22 08:45:00,Costco,Raleigh,in_store
+TXN-2003,18.99,2026-03-22 09:10:00,Uber,Durham,mobile
+TXN-2004,2200.00,2026-03-22 09:55:00,Delta,Atlanta,online
