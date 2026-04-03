@@ -2,8 +2,10 @@ from flask import Flask, request, jsonify
 import pandas as pd
 
 from app.services.fraud_detection_service import detect_fraud
+from app.controllers.whitelist_controller import whitelist_bp
 
 app = Flask(__name__)
+app.register_blueprint(whitelist_bp)
 
 
 @app.route("/health", methods=["GET"])
