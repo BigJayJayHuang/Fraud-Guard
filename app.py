@@ -25,13 +25,27 @@ def detect():
         df = pd.read_csv(file)
         result_df = detect_fraud(df)
 
-        flagged_rows = result_df[result_df["is_anomaly"]].to_dict(orient="records")
+        flagged_rows = result_df[result_df["is_flagged"]][
+            [
+                "transaction_id",
+                "timestamp",
+                "account_id",
+                "amount",
+                "transaction_type",
+                "merchant",
+                "is_flagged",
+                "z_score",
+                "reason",
+            ]
+        ].to_dict(orient="records")
 
-        return jsonify({
-            "total_rows": len(result_df),
-            "flagged_count": int(result_df["is_anomaly"].sum()) if "is_anomaly" in result_df.columns else 0,
-            "flagged_rows": flagged_rows
-        }), 200
+        return jsonify(
+            {
+                "flagged_rows": flagged_rows,
+                "total_transactions": len(result_df),
+                "total_flagged": int(result_df["is_flagged"].sum()),
+            }
+        ), 200
 
     except Exception as e:
         return jsonify({"error": str(e)}), 400

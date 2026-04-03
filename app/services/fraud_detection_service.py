@@ -33,34 +33,41 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
     3. High frequency anomaly:
        more than 3 transactions from the same account within the same hour
 
-    Returns a DataFrame with:
-    - is_anomaly
-    - anomaly_score
-    - anomaly_reason
+    Returns a DataFrame with standardized output fields:
+    - is_flagged
+    - z_score
+    - reason
     """
-    if df.empty:
-        return df.copy()
-
     validate_transaction_dataframe(df)
+
+    if df.empty:
+        empty_df = df.copy()
+        empty_df["is_flagged"] = pd.Series(dtype="bool")
+        empty_df["z_score"] = pd.Series(dtype="float")
+        empty_df["reason"] = pd.Series(dtype="object")
+        return empty_df
 
     result_df = df.copy()
 
-    # Convert types
+    # Convert critical types
     result_df["timestamp"] = pd.to_datetime(result_df["timestamp"], errors="coerce")
     result_df["amount"] = pd.to_numeric(result_df["amount"], errors="coerce")
 
     # Drop rows with invalid critical fields
     result_df = result_df.dropna(
         subset=["transaction_id", "timestamp", "account_id", "amount"]
-    )
+    ).copy()
 
     if result_df.empty:
+        result_df["is_flagged"] = pd.Series(dtype="bool")
+        result_df["z_score"] = pd.Series(dtype="float")
+        result_df["reason"] = pd.Series(dtype="object")
         return result_df
 
-    # Initialize output columns
-    result_df["is_anomaly"] = False
-    result_df["anomaly_score"] = 0.0
-    result_df["anomaly_reason"] = "Normal transaction"
+    # Initialize standardized output columns
+    result_df["is_flagged"] = False
+    result_df["z_score"] = 0.0
+    result_df["reason"] = "Normal transaction"
 
     # Rule 1: High amount anomaly
     amount_mean = result_df["amount"].mean()
@@ -97,11 +104,13 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
         row_score = 0.0
 
         if high_amount_mask.loc[idx]:
-            row_reasons.append("High transaction amount")
+            row_reasons.append(
+                f"High transaction amount: {row['amount']:.2f} exceeds threshold {amount_threshold:.2f}"
+            )
             row_score += float(max(row["amount_score"], 1.0))
 
         if unusual_hour_mask.loc[idx]:
-            row_reasons.append("Unusual transaction hour")
+            row_reasons.append("Unusual transaction hour (00:00-05:59)")
             row_score += 1.0
 
         if high_frequency_mask.loc[idx]:
@@ -115,12 +124,20 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
             reasons.append("Normal transaction")
             scores.append(0.0)
 
-    result_df["anomaly_reason"] = reasons
-    result_df["anomaly_score"] = scores
-    result_df["is_anomaly"] = result_df["anomaly_score"] > 0
+    result_df["reason"] = reasons
+    result_df["z_score"] = scores
+    result_df["is_flagged"] = result_df["z_score"] > 0
 
-    # Keep useful output, remove helper column
-    result_df = result_df.drop(columns=["amount_score"], errors="ignore")
+    # Remove helper columns that should not appear in the final response payload
+    result_df = result_df.drop(
+        columns=[
+            "amount_score",
+            "hour",
+            "hour_bucket",
+            "hourly_transaction_count",
+        ],
+        errors="ignore",
+    )
 
     return result_df
 

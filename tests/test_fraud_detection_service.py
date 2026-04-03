@@ -49,8 +49,8 @@ def test_detect_fraud_flags_unusual_hour():
     result = detect_fraud(df)
 
     assert len(result) == 1
-    assert bool(result.iloc[0]["is_anomaly"]) is True
-    assert "Unusual transaction hour" in result.iloc[0]["anomaly_reason"]
+    assert bool(result.iloc[0]["is_flagged"]) is True
+    assert "Unusual transaction hour" in result.iloc[0]["reason"]
 
 
 def test_detect_fraud_returns_expected_columns():
@@ -67,6 +67,25 @@ def test_detect_fraud_returns_expected_columns():
 
     result = detect_fraud(df)
 
-    assert "is_anomaly" in result.columns
-    assert "anomaly_score" in result.columns
-    assert "anomaly_reason" in result.columns
+    assert "is_flagged" in result.columns
+    assert "z_score" in result.columns
+    assert "reason" in result.columns
+
+
+def test_detect_fraud_normal_transaction():
+    df = pd.DataFrame(
+        {
+            "transaction_id": ["T001"],
+            "timestamp": ["2026-03-18 10:30:00"],
+            "account_id": ["A1001"],
+            "amount": [100.0],
+            "transaction_type": ["payment"],
+            "merchant": ["Amazon"],
+        }
+    )
+
+    result = detect_fraud(df)
+
+    assert bool(result.iloc[0]["is_flagged"]) is False
+    assert float(result.iloc[0]["z_score"]) == 0.0
+    assert result.iloc[0]["reason"] == "Normal transaction"
