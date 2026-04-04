@@ -6,44 +6,69 @@ whitelist_bp = Blueprint("whitelist_bp", __name__)
 
 user_repo = UserRepository()
 
-# test user（先写死，方便测试）
-user_repo.create(User("u1", "yifan", "yifan@test.com", []))
+existing_user = user_repo.get_by_id("u1")
+if not existing_user:
+    user_repo.create(User("u1", "siyuan", "siyuan@test.com", []))
 
 
 @whitelist_bp.route("/whitelist/<user_id>", methods=["GET"])
 def get_whitelist(user_id):
     user = user_repo.get_by_id(user_id)
     if not user:
-        return jsonify({"error": "User not found"}), 404
+        return jsonify({"status": "error", "error": "User not found"}), 404
 
-    return jsonify({"trusted_merchants": user.trusted_merchants})
+    return jsonify({
+        "status": "success",
+        "trusted_merchants": user.trusted_merchants
+    }), 200
 
 
 @whitelist_bp.route("/whitelist/<user_id>", methods=["POST"])
 def add_whitelist(user_id):
     user = user_repo.get_by_id(user_id)
     if not user:
-        return jsonify({"error": "User not found"}), 404
+        return jsonify({"status": "error", "error": "User not found"}), 404
 
-    data = request.get_json()
-    merchant = data.get("merchant")
+    data = request.get_json(silent=True) or {}
+    merchant = (data.get("merchant") or data.get("merchant_name") or "").strip()
 
-    if merchant and merchant not in user.trusted_merchants:
+    if not merchant:
+        return jsonify({"status": "error", "error": "Merchant is required"}), 400
+
+    existing_lower = [m.lower() for m in user.trusted_merchants]
+    if merchant.lower() not in existing_lower:
         user.trusted_merchants.append(merchant)
 
-    return jsonify({"trusted_merchants": user.trusted_merchants})
+    return jsonify({
+        "status": "success",
+        "message": "Merchant added to whitelist.",
+        "trusted_merchants": user.trusted_merchants
+    }), 200
 
 
 @whitelist_bp.route("/whitelist/<user_id>", methods=["DELETE"])
 def remove_whitelist(user_id):
     user = user_repo.get_by_id(user_id)
     if not user:
-        return jsonify({"error": "User not found"}), 404
+        return jsonify({"status": "error", "error": "User not found"}), 404
 
-    data = request.get_json()
-    merchant = data.get("merchant")
+    data = request.get_json(silent=True) or {}
+    merchant = (data.get("merchant") or data.get("merchant_name") or "").strip()
 
-    if merchant in user.trusted_merchants:
-        user.trusted_merchants.remove(merchant)
+    if not merchant:
+        return jsonify({"status": "error", "error": "Merchant is required"}), 400
 
-    return jsonify({"trusted_merchants": user.trusted_merchants})
+    matched = None
+    for item in user.trusted_merchants:
+        if item.lower() == merchant.lower():
+            matched = item
+            break
+
+    if matched:
+        user.trusted_merchants.remove(matched)
+
+    return jsonify({
+        "status": "success",
+        "message": "Merchant removed from whitelist.",
+        "trusted_merchants": user.trusted_merchants
+    }), 200

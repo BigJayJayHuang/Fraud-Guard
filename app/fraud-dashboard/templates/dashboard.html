@@ -102,6 +102,10 @@
       margin-bottom: 24px;
     }
 
+    .bottom-section {
+      margin-bottom: 24px;
+    }
+
     .section-title {
       font-size: 18px;
       font-weight: bold;
@@ -112,6 +116,7 @@
       color: #6b7280;
       margin-bottom: 12px;
       font-size: 14px;
+      line-height: 1.5;
     }
 
     .form-group {
@@ -124,8 +129,20 @@
       margin-bottom: 8px;
     }
 
-    input[type="file"] {
-      margin-bottom: 10px;
+    input[type="file"],
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    input[type="file"]:focus,
+    input[type="text"]:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     }
 
     .helper-text {
@@ -138,6 +155,7 @@
       font-size: 14px;
       color: #6b7280;
       margin-bottom: 14px;
+      line-height: 1.5;
     }
 
     button {
@@ -153,6 +171,24 @@
 
     button:hover {
       background-color: #1d4ed8;
+    }
+
+    .secondary-btn {
+      background-color: #e5e7eb;
+      color: #111827;
+      margin-left: 8px;
+    }
+
+    .secondary-btn:hover {
+      background-color: #d1d5db;
+    }
+
+    .danger-btn {
+      background-color: #dc2626;
+    }
+
+    .danger-btn:hover {
+      background-color: #b91c1c;
     }
 
     .result-placeholder {
@@ -188,32 +224,7 @@
       margin-bottom: 10px;
       font-size: 14px;
       word-break: break-word;
-    }
-
-    .preview-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 14px;
-      background: white;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-
-    .preview-table th,
-    .preview-table td {
-      border: 1px solid #e5e7eb;
-      padding: 12px 10px;
-      text-align: left;
-      font-size: 14px;
-    }
-
-    .preview-table th {
-      background-color: #f3f4f6;
-      font-weight: 600;
-    }
-
-    .bottom-section .section-title {
-      margin-bottom: 14px;
+      line-height: 1.5;
     }
 
     .data-table {
@@ -227,7 +238,8 @@
       text-align: left;
       padding: 14px 12px;
       border-bottom: 1px solid #e5e7eb;
-      font-size: 15px;
+      font-size: 14px;
+      vertical-align: top;
     }
 
     .data-table th {
@@ -251,6 +263,11 @@
     .pill.medium {
       background-color: #fef3c7;
       color: #b45309;
+    }
+
+    .pill.low {
+      background-color: #dbeafe;
+      color: #1d4ed8;
     }
 
     .view-btn {
@@ -308,10 +325,77 @@
       background: rgba(248, 113, 113, 0.2);
     }
 
-    .preview-note {
-      margin-top: 10px;
-      color: #374151;
+    .whitelist-list {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .whitelist-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    .whitelist-remove {
+      border: none;
+      background: transparent;
+      color: #dc2626;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0;
+      box-shadow: none;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    }
+
+    .modal h3 {
+      font-size: 20px;
+      margin-bottom: 14px;
+    }
+
+    .modal p {
       font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+
+    .modal-actions {
+      margin-top: 18px;
+      text-align: right;
+    }
+
+    .hidden {
+      display: none;
     }
 
     @media (max-width: 1100px) {
@@ -339,6 +423,11 @@
 
       .main {
         padding: 18px;
+      }
+
+      .data-table {
+        display: block;
+        overflow-x: auto;
       }
     }
   </style>
@@ -390,6 +479,7 @@
 
           <form id="uploadForm" enctype="multipart/form-data">
             <div id="backendStatus" class="helper-text">Checking backend status...</div>
+
             <div class="form-group">
               <label class="form-label" for="fileInput">Choose CSV file</label>
               <input type="file" id="fileInput" name="file" accept=".csv" required />
@@ -400,17 +490,35 @@
               Required columns: {{ required_columns | join(', ') }}
             </p>
 
-            <button type="submit">Upload File</button>
+            <button type="submit">Run Detection</button>
           </form>
         </div>
 
         <div class="card">
-          <div class="section-title">Upload Results</div>
+          <div class="section-title">Detection Results</div>
           <div id="uploadResult" class="result-placeholder">
-            <p>No upload processed yet.</p>
+            <p>No detection has been run yet.</p>
             <p>The result summary will appear here after a successful upload.</p>
           </div>
         </div>
+      </section>
+
+      <section class="card bottom-section">
+        <div class="section-title">Trusted Merchant Whitelist</div>
+        <p class="section-desc">
+          Add trusted merchants here. After adding a merchant, re-run detection and its transactions should no longer appear as flagged.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label" for="merchantInput">Merchant name</label>
+          <input type="text" id="merchantInput" placeholder="Enter merchant name" />
+        </div>
+
+        <button id="addMerchantBtn" type="button">Add Merchant</button>
+        <button id="refreshWhitelistBtn" type="button" class="secondary-btn">Refresh</button>
+
+        <div id="whitelistMessage" class="helper-text" style="margin-top:12px;"></div>
+        <div id="whitelistList" class="whitelist-list"></div>
       </section>
 
       <section class="card bottom-section">
@@ -420,39 +528,34 @@
             <thead>
               <tr>
                 <th>Transaction ID</th>
+                <th>Merchant</th>
                 <th>Amount</th>
+                <th>Timestamp</th>
                 <th>Risk Score</th>
                 <th>Severity</th>
+                <th>Reason</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody id="flaggedTableBody">
               <tr>
-                <td>TXN-1001</td>
-                <td>$950.00</td>
-                <td>0.91</td>
-                <td><span class="pill high">High</span></td>
-                <td><button class="view-btn">View</button></td>
-              </tr>
-              <tr>
-                <td>TXN-1002</td>
-                <td>$420.50</td>
-                <td>0.68</td>
-                <td><span class="pill medium">Medium</span></td>
-                <td><button class="view-btn">View</button></td>
-              </tr>
-              <tr>
-                <td>TXN-1003</td>
-                <td>$1500.75</td>
-                <td>0.95</td>
-                <td><span class="pill high">High</span></td>
-                <td><button class="view-btn">View</button></td>
+                <td colspan="8" class="muted">No flagged transactions generated yet.</td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
     </main>
+  </div>
+
+  <div id="detailModal" class="modal-overlay">
+    <div class="modal">
+      <h3>Flagged Transaction Detail</h3>
+      <div id="modalBody"></div>
+      <div class="modal-actions">
+        <button id="closeModalBtn" type="button">Close</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -466,6 +569,47 @@
     const averageRiskScoreEl = document.getElementById("averageRiskScore");
     const flaggedTableBody = document.getElementById("flaggedTableBody");
     const backendStatus = document.getElementById("backendStatus");
+
+    const merchantInput = document.getElementById("merchantInput");
+    const addMerchantBtn = document.getElementById("addMerchantBtn");
+    const refreshWhitelistBtn = document.getElementById("refreshWhitelistBtn");
+    const whitelistList = document.getElementById("whitelistList");
+    const whitelistMessage = document.getElementById("whitelistMessage");
+
+    const detailModal = document.getElementById("detailModal");
+    const modalBody = document.getElementById("modalBody");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+
+    const whitelistUserId = "{{ user.id }}";
+    let latestFlaggedRows = [];
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function getSeverity(score) {
+      const numericScore = Number(score) || 0;
+      if (numericScore >= 2.5) {
+        return { label: "High", className: "high" };
+      }
+      if (numericScore >= 1.0) {
+        return { label: "Medium", className: "medium" };
+      }
+      return { label: "Low", className: "low" };
+    }
+
+    function resetFlaggedTableMessage(message = "No flagged transactions generated yet.") {
+      flaggedTableBody.innerHTML = `
+        <tr>
+          <td colspan="8" class="muted">${escapeHtml(message)}</td>
+        </tr>
+      `;
+    }
 
     async function checkBackendStatus() {
       try {
@@ -482,50 +626,174 @@
       }
     }
 
-    checkBackendStatus();
-
-    function escapeHtml(value) {
-      return String(value)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+    function renderSummary(data) {
+      totalTransactionsEl.textContent = data.total_transactions ?? 0;
+      flaggedTransactionsEl.textContent = data.total_flagged ?? 0;
+      highRiskAlertsEl.textContent = data.high_risk_alerts ?? 0;
+      averageRiskScoreEl.textContent = Number(data.average_risk_score ?? 0).toFixed(2);
     }
 
-    function buildPreviewTable(preview) {
-      if (!preview || preview.length === 0) {
-        return "<p class='preview-note'>No preview rows returned.</p>";
+    function openModal(row) {
+      modalBody.innerHTML = `
+        <p><strong>Transaction ID:</strong> ${escapeHtml(row.transaction_id)}</p>
+        <p><strong>Merchant:</strong> ${escapeHtml(row.merchant)}</p>
+        <p><strong>Amount:</strong> ${escapeHtml(row.amount)}</p>
+        <p><strong>Timestamp:</strong> ${escapeHtml(row.timestamp)}</p>
+        <p><strong>Account ID:</strong> ${escapeHtml(row.account_id)}</p>
+        <p><strong>Transaction Type:</strong> ${escapeHtml(row.transaction_type)}</p>
+        <p><strong>Z-Score:</strong> ${escapeHtml(row.z_score)}</p>
+        <p><strong>Explainability Reason:</strong> ${escapeHtml(row.reason)}</p>
+      `;
+      detailModal.classList.add("show");
+    }
+
+    function closeModal() {
+      detailModal.classList.remove("show");
+    }
+
+    closeModalBtn.addEventListener("click", closeModal);
+    detailModal.addEventListener("click", function (event) {
+      if (event.target === detailModal) {
+        closeModal();
+      }
+    });
+
+    function renderFlaggedRows(rows) {
+      latestFlaggedRows = rows;
+
+      if (!Array.isArray(rows) || rows.length === 0) {
+        resetFlaggedTableMessage("No flagged transactions returned.");
+        return;
       }
 
-      const columns = Object.keys(preview[0]);
-      let html = "<table class='preview-table'><thead><tr>";
+      flaggedTableBody.innerHTML = rows.map((row, index) => {
+        const severity = getSeverity(row.z_score);
 
-      columns.forEach((col) => {
-        html += `<th>${escapeHtml(col)}</th>`;
-      });
+        return `
+          <tr>
+            <td>${escapeHtml(row.transaction_id || `ROW-${index + 1}`)}</td>
+            <td>${escapeHtml(row.merchant)}</td>
+            <td>${escapeHtml(row.amount)}</td>
+            <td>${escapeHtml(row.timestamp)}</td>
+            <td>${escapeHtml(row.z_score)}</td>
+            <td><span class="pill ${severity.className}">${severity.label}</span></td>
+            <td>${escapeHtml(row.reason)}</td>
+            <td><button class="view-btn" type="button" onclick="showRowDetail(${index})">View</button></td>
+          </tr>
+        `;
+      }).join("");
+    }
 
-      html += "</tr></thead><tbody>";
+    window.showRowDetail = function (index) {
+      const row = latestFlaggedRows[index];
+      if (row) {
+        openModal(row);
+      }
+    };
 
-      preview.forEach((row) => {
-        html += "<tr>";
-        columns.forEach((col) => {
-          html += `<td>${escapeHtml(row[col] ?? "")}</td>`;
+    async function loadWhitelist() {
+      whitelistMessage.textContent = "Loading whitelist...";
+
+      try {
+        const response = await fetch(`/whitelist/${encodeURIComponent(whitelistUserId)}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          whitelistMessage.textContent = data.error || "Failed to load whitelist.";
+          whitelistList.innerHTML = "";
+          return;
+        }
+
+        const merchants = data.trusted_merchants || [];
+        whitelistMessage.textContent = merchants.length
+          ? "Trusted merchants loaded."
+          : "No trusted merchants yet.";
+
+        if (!merchants.length) {
+          whitelistList.innerHTML = `<div class="muted">No merchants in whitelist.</div>`;
+          return;
+        }
+
+        whitelistList.innerHTML = merchants.map((merchant) => `
+          <div class="whitelist-item">
+            <span>${escapeHtml(merchant)}</span>
+            <button
+              class="whitelist-remove"
+              type="button"
+              onclick="removeMerchant('${String(merchant).replace(/'/g, "\\'")}')"
+            >
+              ×
+            </button>
+          </div>
+        `).join("");
+      } catch (error) {
+        whitelistMessage.textContent = "Failed to load whitelist.";
+        whitelistList.innerHTML = "";
+      }
+    }
+
+    async function addMerchant() {
+      const merchant = merchantInput.value.trim();
+
+      if (!merchant) {
+        whitelistMessage.textContent = "Please enter a merchant name.";
+        return;
+      }
+
+      whitelistMessage.textContent = "Adding merchant...";
+
+      try {
+        const response = await fetch(`/whitelist/${encodeURIComponent(whitelistUserId)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ merchant: merchant })
         });
-        html += "</tr>";
-      });
 
-      html += "</tbody></table>";
-      return html;
+        const data = await response.json();
+
+        if (!response.ok) {
+          whitelistMessage.textContent = data.error || "Failed to add merchant.";
+          return;
+        }
+
+        merchantInput.value = "";
+        whitelistMessage.textContent = "Merchant added. Re-run detection to see updated results.";
+        loadWhitelist();
+      } catch (error) {
+        whitelistMessage.textContent = "Failed to add merchant.";
+      }
     }
 
-    function resetFlaggedTableMessage() {
-      flaggedTableBody.innerHTML = `
-        <tr>
-          <td colspan="5" class="muted">No flagged transactions generated from upload yet.</td>
-        </tr>
-      `;
-    }
+    window.removeMerchant = async function (merchant) {
+      whitelistMessage.textContent = "Removing merchant...";
+
+      try {
+        const response = await fetch(`/whitelist/${encodeURIComponent(whitelistUserId)}`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ merchant: merchant })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          whitelistMessage.textContent = data.error || "Failed to remove merchant.";
+          return;
+        }
+
+        whitelistMessage.textContent = "Merchant removed.";
+        loadWhitelist();
+      } catch (error) {
+        whitelistMessage.textContent = "Failed to remove merchant.";
+      }
+    };
+
+    addMerchantBtn.addEventListener("click", addMerchant);
+    refreshWhitelistBtn.addEventListener("click", loadWhitelist);
 
     uploadForm.addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -533,7 +801,7 @@
       if (!fileInput.files.length) {
         uploadResult.innerHTML = `
           <div class="result-box error">
-            <h3>Upload Failed</h3>
+            <h3>Detection Failed</h3>
             <p>Please choose a CSV file before uploading.</p>
           </div>
         `;
@@ -545,79 +813,69 @@
 
       uploadResult.innerHTML = `
         <div class="result-box">
-          <h3>Uploading...</h3>
-          <p>Please wait while the file is validated and processed.</p>
+          <h3>Running Detection...</h3>
+          <p>Please wait while the file is uploaded and analyzed.</p>
         </div>
       `;
 
       try {
-        const response = await fetch("/api/upload", {
+        const response = await fetch("/api/detect", {
           method: "POST",
           body: formData
         });
 
         const data = await response.json();
 
-        if (data.status === "success") {
-          totalTransactionsEl.textContent = data.rows ?? 0;
-
-          const previewCount = Array.isArray(data.preview) ? data.preview.length : 0;
-          flaggedTransactionsEl.textContent = previewCount;
-          highRiskAlertsEl.textContent = previewCount;
-          averageRiskScoreEl.textContent = previewCount > 0 ? "0.75" : "0.00";
-
-          if (Array.isArray(data.preview) && data.preview.length > 0) {
-            flaggedTableBody.innerHTML = data.preview.map((row, index) => `
-              <tr>
-                <td>${escapeHtml(row.transaction_id ?? `PREVIEW-${index + 1}`)}</td>
-                <td>${escapeHtml(row.amount ?? "")}</td>
-                <td>0.75</td>
-                <td><span class="pill medium">Medium</span></td>
-                <td><button class="view-btn">View</button></td>
-              </tr>
-            `).join("");
-          } else {
-            resetFlaggedTableMessage();
-          }
-
-          uploadResult.innerHTML = `
-            <div class="result-box success">
-              <h3>Upload Successful</h3>
-              <p><strong>Message:</strong> ${escapeHtml(data.message || "File uploaded successfully.")}</p>
-              <p><strong>Rows:</strong> ${escapeHtml(data.rows ?? 0)}</p>
-              <p><strong>Columns:</strong> ${Array.isArray(data.columns) ? data.columns.map(escapeHtml).join(", ") : ""}</p>
-              <p><strong>Stored Filename:</strong> ${escapeHtml(data.stored_filename || "")}</p>
-              ${buildPreviewTable(data.preview)}
-            </div>
-          `;
-        } else {
-          const missingColumns = Array.isArray(data.missing_columns)
-            ? data.missing_columns.map(escapeHtml).join(", ")
-            : "None";
-
-          const requiredColumns = Array.isArray(data.required_columns)
-            ? data.required_columns.map(escapeHtml).join(", ")
-            : "None";
-
+        if (!response.ok) {
           uploadResult.innerHTML = `
             <div class="result-box error">
-              <h3>Upload Failed</h3>
-              <p><strong>Message:</strong> ${escapeHtml(data.message || "Unknown error.")}</p>
-              <p><strong>Missing Columns:</strong> ${missingColumns}</p>
-              <p><strong>Required Columns:</strong> ${requiredColumns}</p>
+              <h3>Detection Failed</h3>
+              <p>${escapeHtml(data.error || "Unknown error.")}</p>
             </div>
           `;
+          renderSummary({
+            total_transactions: 0,
+            total_flagged: 0,
+            high_risk_alerts: 0,
+            average_risk_score: 0
+          });
+          resetFlaggedTableMessage("No flagged transactions generated due to an error.");
+          return;
         }
+
+        renderSummary(data);
+        renderFlaggedRows(data.flagged_rows || []);
+
+        uploadResult.innerHTML = `
+          <div class="result-box success">
+            <h3>Detection Complete</h3>
+            <p><strong>Total Transactions:</strong> ${escapeHtml(data.total_transactions)}</p>
+            <p><strong>Flagged Transactions:</strong> ${escapeHtml(data.total_flagged)}</p>
+            <p><strong>High-Risk Alerts:</strong> ${escapeHtml(data.high_risk_alerts)}</p>
+            <p><strong>Average Risk Score:</strong> ${escapeHtml(Number(data.average_risk_score || 0).toFixed(2))}</p>
+            <p><strong>Trusted Merchants Applied:</strong> ${escapeHtml((data.trusted_merchants || []).join(", ") || "None")}</p>
+          </div>
+        `;
       } catch (error) {
         uploadResult.innerHTML = `
           <div class="result-box error">
             <h3>Server Error</h3>
-            <p>Something went wrong while uploading the file.</p>
+            <p>Something went wrong while running detection.</p>
             <p>${escapeHtml(error.message || "Unknown error")}</p>
           </div>
         `;
+        renderSummary({
+          total_transactions: 0,
+          total_flagged: 0,
+          high_risk_alerts: 0,
+          average_risk_score: 0
+        });
+        resetFlaggedTableMessage("No flagged transactions generated due to a server error.");
       }
     });
+
+    checkBackendStatus();
+    loadWhitelist();
   </script>
 </body>
 </html>
