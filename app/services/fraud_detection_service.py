@@ -156,57 +156,47 @@ def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict
 
     Args:
         df: Input transactions dataframe
-        include_all: if True, include all transactions; otherwise include only anomalies
+        include_all: if True, include all transactions; otherwise only flagged rows
 
     Returns:
         A JSON-serializable dict ready for Flask jsonify().
+        Each flagged row contains: transaction_id, amount, merchant,
+        timestamp, z_score, reason.
     """
     result_df = detect_fraud(df)
 
     if result_df.empty:
         return {
-            "summary": {
-                "total": 0,
-                "anomaly_count": 0,
-                "anomaly_rate": 0.0,
-            },
-            "results": [],
+            "flagged_rows": [],
+            "total_transactions": 0,
+            "total_flagged": 0,
         }
 
-    # ensure JSON-friendly types
     if "timestamp" in result_df.columns:
         result_df["timestamp"] = pd.to_datetime(result_df["timestamp"], errors="coerce")
         result_df["timestamp"] = result_df["timestamp"].dt.strftime("%Y-%m-%dT%H:%M:%S")
 
-    # choose which rows to return
-    output_df = result_df if include_all else result_df[result_df["is_anomaly"]]
+    output_df = result_df if include_all else result_df[result_df["is_flagged"]]
 
-    # columns we want the endpoint to return (stable contract for Jason)
     cols = [
         "transaction_id",
-        "timestamp",
-        "account_id",
         "amount",
-        "transaction_type",
         "merchant",
-        "is_anomaly",
-        "anomaly_score",
-        "anomaly_reason",
+        "timestamp",
+        "is_flagged",
+        "z_score",
+        "reason",
     ]
     existing_cols = [c for c in cols if c in output_df.columns]
     records = output_df[existing_cols].to_dict(orient="records")
 
     total = int(len(result_df))
-    anomaly_count = int(result_df["is_anomaly"].sum()) if "is_anomaly" in result_df.columns else 0
-    anomaly_rate = round((anomaly_count / total), 4) if total > 0 else 0.0
+    flagged_count = int(result_df["is_flagged"].sum())
 
     return {
-        "summary": {
-            "total": total,
-            "anomaly_count": anomaly_count,
-            "anomaly_rate": anomaly_rate,
-        },
-        "results": records,
+        "flagged_rows": records,
+        "total_transactions": total,
+        "total_flagged": flagged_count,
     }
 
 

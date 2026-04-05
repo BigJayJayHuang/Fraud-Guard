@@ -1,7 +1,9 @@
 from flask import Flask, request, jsonify, render_template, redirect, url_for, session
 import pandas as pd
 
-from app.services.fraud_detection_service import detect_fraud, REQUIRED_COLUMNS
+from app.models.database import init_db
+from app.services.fraud_detection_service import detect_fraud_and_format, REQUIRED_COLUMNS
+from app.services.dataset_ingestion_service import ingest_csv
 from app.controllers.whitelist_controller import whitelist_bp, user_repo
 
 app = Flask(
@@ -10,6 +12,8 @@ app = Flask(
 )
 app.secret_key = "sprint4-demo-secret-key"
 app.register_blueprint(whitelist_bp)
+
+init_db()
 
 
 def get_demo_user():
@@ -159,49 +163,28 @@ def detect():
 
     try:
         df = pd.read_csv(file)
-        result_df = detect_fraud(df)
+
+        username = session.get("username", "unknown")
+        ingest_csv(df, file.filename, uploaded_by=username)
+
+        result = detect_fraud_and_format(df)
 
         user_id = session.get("user_id", "u1")
         user = user_repo.get_by_id(user_id)
 
         trusted_merchants = []
         if user:
-            trusted_merchants = [merchant.lower() for merchant in user.trusted_merchants]
-
-        flagged_df = result_df[result_df["is_flagged"]].copy()
+            trusted_merchants = [m.lower() for m in user.trusted_merchants]
 
         if trusted_merchants:
-            flagged_df = flagged_df[
-                ~flagged_df["merchant"].fillna("").astype(str).str.lower().isin(trusted_merchants)
-            ].copy()
-
-        flagged_rows = flagged_df[
-            [
-                "transaction_id",
-                "timestamp",
-                "account_id",
-                "amount",
-                "transaction_type",
-                "merchant",
-                "is_flagged",
-                "z_score",
-                "reason",
+            result["flagged_rows"] = [
+                row for row in result["flagged_rows"]
+                if str(row.get("merchant", "")).lower() not in trusted_merchants
             ]
-        ].to_dict(orient="records")
+            result["total_flagged"] = len(result["flagged_rows"])
 
-        high_risk_alerts = int((flagged_df["z_score"] >= 2.5).sum()) if not flagged_df.empty else 0
-        avg_score = round(float(flagged_df["z_score"].mean()), 2) if not flagged_df.empty else 0.0
-
-        return jsonify(
-            {
-                "flagged_rows": flagged_rows,
-                "total_transactions": int(len(result_df)),
-                "total_flagged": int(len(flagged_df)),
-                "high_risk_alerts": high_risk_alerts,
-                "average_risk_score": avg_score,
-                "trusted_merchants": user.trusted_merchants if user else []
-            }
-        ), 200
+        result["trusted_merchants"] = user.trusted_merchants if user else []
+        return jsonify(result), 200
 
     except Exception as e:
         return jsonify({"error": str(e)}), 400

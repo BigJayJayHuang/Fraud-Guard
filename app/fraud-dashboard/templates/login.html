@@ -160,6 +160,33 @@
     .forgot-link:hover {
       text-decoration: underline;
     }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .field-error {
+      color: #b91c1c;
+      font-size: 12px;
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -183,6 +210,7 @@
       {% endif %}
 
       <form id="loginForm" method="POST" action="/login">
+        <div id="loginClientError" class="alert error hidden"></div>
         <div class="form-group">
           <label for="login-username">Username</label>
           <input type="text" id="login-username" name="username" placeholder="Enter your username" required />
@@ -191,11 +219,12 @@
           <label for="login-password">Password</label>
           <input type="password" id="login-password" name="password" placeholder="Enter your password" required />
         </div>
-        <button type="submit" class="submit-btn">Sign In</button>
+        <button type="submit" class="submit-btn" id="loginBtn">Sign In</button>
         <a href="/forgot-password" class="forgot-link">Forgot Password?</a>
       </form>
 
       <form id="registerForm" method="POST" action="/register" class="hidden">
+        <div id="registerClientError" class="alert error hidden"></div>
         <div class="form-group">
           <label for="reg-username">Username</label>
           <input type="text" id="reg-username" name="username" placeholder="Choose a username" required />
@@ -208,7 +237,7 @@
           <label for="reg-password">Password</label>
           <input type="password" id="reg-password" name="password" placeholder="Create a password" minlength="6" required />
         </div>
-        <button type="submit" class="submit-btn">Create Account</button>
+        <button type="submit" class="submit-btn" id="registerBtn">Create Account</button>
       </form>
     </div>
   </div>
@@ -236,6 +265,62 @@
     {% if active_tab == 'register' %}
     showTab('register');
     {% endif %}
+
+    function setLoading(btn, loading, text) {
+      if (loading) {
+        btn.disabled = true;
+        btn.dataset.original = btn.textContent;
+        btn.innerHTML = '<span class="spinner"></span>' + text;
+      } else {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.original || btn.textContent;
+      }
+    }
+
+    function showClientError(id, msg) {
+      const el = document.getElementById(id);
+      if (msg) {
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      } else {
+        el.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", function (e) {
+      const u = document.getElementById("login-username").value.trim();
+      const p = document.getElementById("login-password").value.trim();
+      showClientError("loginClientError", "");
+
+      if (!u || !p) {
+        e.preventDefault();
+        showClientError("loginClientError", "Username and password are required.");
+        return;
+      }
+
+      setLoading(document.getElementById("loginBtn"), true, "Signing in...");
+    });
+
+    document.getElementById("registerForm").addEventListener("submit", function (e) {
+      const u = document.getElementById("reg-username").value.trim();
+      const em = document.getElementById("reg-email").value.trim();
+      const p = document.getElementById("reg-password").value.trim();
+      showClientError("registerClientError", "");
+
+      if (!u || !em || !p) {
+        e.preventDefault();
+        showClientError("registerClientError", "All fields are required.");
+        return;
+      }
+
+      if (p.length < 6) {
+        e.preventDefault();
+        showClientError("registerClientError", "Password must be at least 6 characters.");
+        return;
+      }
+
+      setLoading(document.getElementById("registerBtn"), true, "Creating account...");
+    });
   </script>
 </body>
 </html>

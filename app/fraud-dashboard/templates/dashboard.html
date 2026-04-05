@@ -398,6 +398,65 @@
       display: none;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .spinner.dark {
+      border-color: rgba(0, 0, 0, 0.15);
+      border-top-color: #374151;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .status-dot.ok { background-color: #22c55e; }
+    .status-dot.fail { background-color: #ef4444; }
+    .status-dot.checking { background-color: #f59e0b; }
+
+    .inline-error {
+      color: #b91c1c;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
+    .inline-success {
+      color: #065f46;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+
     @media (max-width: 1100px) {
       .stats {
         grid-template-columns: repeat(2, 1fr);
@@ -478,7 +537,7 @@
           <p class="section-desc">Upload a transaction dataset for fraud analysis.</p>
 
           <form id="uploadForm" enctype="multipart/form-data">
-            <div id="backendStatus" class="helper-text">Checking backend status...</div>
+            <div id="backendStatus" class="helper-text"><span class="status-dot checking"></span>Checking backend status...</div>
 
             <div class="form-group">
               <label class="form-label" for="fileInput">Choose CSV file</label>
@@ -490,7 +549,7 @@
               Required columns: {{ required_columns | join(', ') }}
             </p>
 
-            <button type="submit">Run Detection</button>
+            <button type="submit" id="detectBtn">Run Detection</button>
           </form>
         </div>
 
@@ -562,6 +621,7 @@
     const uploadForm = document.getElementById("uploadForm");
     const fileInput = document.getElementById("fileInput");
     const uploadResult = document.getElementById("uploadResult");
+    const detectBtn = document.getElementById("detectBtn");
 
     const totalTransactionsEl = document.getElementById("totalTransactions");
     const flaggedTransactionsEl = document.getElementById("flaggedTransactions");
@@ -592,45 +652,62 @@
         .replace(/'/g, "&#039;");
     }
 
+    function setButtonLoading(btn, loading, loadingText) {
+      if (loading) {
+        btn.disabled = true;
+        btn.dataset.originalText = btn.textContent;
+        btn.innerHTML = '<span class="spinner"></span>' + escapeHtml(loadingText || "Loading...");
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.originalText || btn.textContent;
+      }
+    }
+
+    function showWhitelistMsg(text, isError) {
+      whitelistMessage.className = isError ? "inline-error" : "helper-text";
+      whitelistMessage.textContent = text;
+    }
+
     function getSeverity(score) {
       const numericScore = Number(score) || 0;
-      if (numericScore >= 2.5) {
-        return { label: "High", className: "high" };
-      }
-      if (numericScore >= 1.0) {
-        return { label: "Medium", className: "medium" };
-      }
+      if (numericScore >= 2.5) return { label: "High", className: "high" };
+      if (numericScore >= 1.0) return { label: "Medium", className: "medium" };
       return { label: "Low", className: "low" };
     }
 
-    function resetFlaggedTableMessage(message = "No flagged transactions generated yet.") {
+    function resetFlaggedTableMessage(message) {
       flaggedTableBody.innerHTML = `
         <tr>
-          <td colspan="8" class="muted">${escapeHtml(message)}</td>
+          <td colspan="8" class="muted">${escapeHtml(message || "No flagged transactions generated yet.")}</td>
         </tr>
       `;
     }
 
     async function checkBackendStatus() {
+      backendStatus.innerHTML = '<span class="status-dot checking"></span>Checking backend status...';
       try {
         const response = await fetch("/api/health");
         const data = await response.json();
-
         if (response.ok && data.status === "ok") {
-          backendStatus.textContent = "Backend status: connected";
+          backendStatus.innerHTML = '<span class="status-dot ok"></span>Backend status: connected';
         } else {
-          backendStatus.textContent = "Backend status: unavailable";
+          backendStatus.innerHTML = '<span class="status-dot fail"></span>Backend status: unavailable';
         }
       } catch (error) {
-        backendStatus.textContent = "Backend status: unavailable";
+        backendStatus.innerHTML = '<span class="status-dot fail"></span>Backend status: unavailable — check if server is running';
       }
     }
 
     function renderSummary(data) {
-      totalTransactionsEl.textContent = data.total_transactions ?? 0;
-      flaggedTransactionsEl.textContent = data.total_flagged ?? 0;
-      highRiskAlertsEl.textContent = data.high_risk_alerts ?? 0;
-      averageRiskScoreEl.textContent = Number(data.average_risk_score ?? 0).toFixed(2);
+      const total = data.total_transactions ?? 0;
+      const flagged = data.total_flagged ?? 0;
+      const highRisk = data.high_risk_alerts ?? 0;
+      const rate = total > 0 ? (flagged / total) : 0;
+
+      totalTransactionsEl.textContent = total;
+      flaggedTransactionsEl.textContent = flagged;
+      highRiskAlertsEl.textContent = highRisk;
+      averageRiskScoreEl.textContent = (rate * 100).toFixed(1) + "%";
     }
 
     function openModal(row) {
@@ -639,10 +716,8 @@
         <p><strong>Merchant:</strong> ${escapeHtml(row.merchant)}</p>
         <p><strong>Amount:</strong> ${escapeHtml(row.amount)}</p>
         <p><strong>Timestamp:</strong> ${escapeHtml(row.timestamp)}</p>
-        <p><strong>Account ID:</strong> ${escapeHtml(row.account_id)}</p>
-        <p><strong>Transaction Type:</strong> ${escapeHtml(row.transaction_type)}</p>
         <p><strong>Z-Score:</strong> ${escapeHtml(row.z_score)}</p>
-        <p><strong>Explainability Reason:</strong> ${escapeHtml(row.reason)}</p>
+        <p><strong>Reason:</strong> ${escapeHtml(row.reason)}</p>
       `;
       detailModal.classList.add("show");
     }
@@ -653,9 +728,7 @@
 
     closeModalBtn.addEventListener("click", closeModal);
     detailModal.addEventListener("click", function (event) {
-      if (event.target === detailModal) {
-        closeModal();
-      }
+      if (event.target === detailModal) closeModal();
     });
 
     function renderFlaggedRows(rows) {
@@ -668,10 +741,9 @@
 
       flaggedTableBody.innerHTML = rows.map((row, index) => {
         const severity = getSeverity(row.z_score);
-
         return `
           <tr>
-            <td>${escapeHtml(row.transaction_id || `ROW-${index + 1}`)}</td>
+            <td>${escapeHtml(row.transaction_id || "ROW-" + (index + 1))}</td>
             <td>${escapeHtml(row.merchant)}</td>
             <td>${escapeHtml(row.amount)}</td>
             <td>${escapeHtml(row.timestamp)}</td>
@@ -686,31 +758,31 @@
 
     window.showRowDetail = function (index) {
       const row = latestFlaggedRows[index];
-      if (row) {
-        openModal(row);
-      }
+      if (row) openModal(row);
     };
 
     async function loadWhitelist() {
-      whitelistMessage.textContent = "Loading whitelist...";
+      setButtonLoading(refreshWhitelistBtn, true, "Loading...");
+      showWhitelistMsg("Loading whitelist...", false);
 
       try {
         const response = await fetch(`/whitelist/${encodeURIComponent(whitelistUserId)}`);
         const data = await response.json();
 
         if (!response.ok) {
-          whitelistMessage.textContent = data.error || "Failed to load whitelist.";
+          showWhitelistMsg(data.error || "Failed to load whitelist.", true);
           whitelistList.innerHTML = "";
           return;
         }
 
         const merchants = data.trusted_merchants || [];
-        whitelistMessage.textContent = merchants.length
-          ? "Trusted merchants loaded."
-          : "No trusted merchants yet.";
+        showWhitelistMsg(
+          merchants.length ? "Trusted merchants loaded." : "No trusted merchants yet.",
+          false
+        );
 
         if (!merchants.length) {
-          whitelistList.innerHTML = `<div class="muted">No merchants in whitelist.</div>`;
+          whitelistList.innerHTML = '<div class="muted">No merchants in whitelist.</div>';
           return;
         }
 
@@ -722,13 +794,15 @@
               type="button"
               onclick="removeMerchant('${String(merchant).replace(/'/g, "\\'")}')"
             >
-              ×
+              &times;
             </button>
           </div>
         `).join("");
       } catch (error) {
-        whitelistMessage.textContent = "Failed to load whitelist.";
+        showWhitelistMsg("Could not reach server. Check your connection.", true);
         whitelistList.innerHTML = "";
+      } finally {
+        setButtonLoading(refreshWhitelistBtn, false);
       }
     }
 
@@ -736,59 +810,57 @@
       const merchant = merchantInput.value.trim();
 
       if (!merchant) {
-        whitelistMessage.textContent = "Please enter a merchant name.";
+        showWhitelistMsg("Please enter a merchant name.", true);
         return;
       }
 
-      whitelistMessage.textContent = "Adding merchant...";
+      setButtonLoading(addMerchantBtn, true, "Adding...");
 
       try {
         const response = await fetch(`/whitelist/${encodeURIComponent(whitelistUserId)}`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ merchant: merchant })
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-          whitelistMessage.textContent = data.error || "Failed to add merchant.";
+          showWhitelistMsg(data.error || "Failed to add merchant.", true);
           return;
         }
 
         merchantInput.value = "";
-        whitelistMessage.textContent = "Merchant added. Re-run detection to see updated results.";
+        showWhitelistMsg("Merchant added. Re-run detection to see updated results.", false);
         loadWhitelist();
       } catch (error) {
-        whitelistMessage.textContent = "Failed to add merchant.";
+        showWhitelistMsg("Could not reach server. Check your connection.", true);
+      } finally {
+        setButtonLoading(addMerchantBtn, false);
       }
     }
 
     window.removeMerchant = async function (merchant) {
-      whitelistMessage.textContent = "Removing merchant...";
+      showWhitelistMsg("Removing merchant...", false);
 
       try {
         const response = await fetch(`/whitelist/${encodeURIComponent(whitelistUserId)}`, {
           method: "DELETE",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ merchant: merchant })
         });
 
         const data = await response.json();
 
         if (!response.ok) {
-          whitelistMessage.textContent = data.error || "Failed to remove merchant.";
+          showWhitelistMsg(data.error || "Failed to remove merchant.", true);
           return;
         }
 
-        whitelistMessage.textContent = "Merchant removed.";
+        showWhitelistMsg("Merchant removed.", false);
         loadWhitelist();
       } catch (error) {
-        whitelistMessage.textContent = "Failed to remove merchant.";
+        showWhitelistMsg("Could not reach server. Check your connection.", true);
       }
     };
 
@@ -801,8 +873,19 @@
       if (!fileInput.files.length) {
         uploadResult.innerHTML = `
           <div class="result-box error">
-            <h3>Detection Failed</h3>
-            <p>Please choose a CSV file before uploading.</p>
+            <h3>No File Selected</h3>
+            <p>Please choose a CSV file before running detection.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const fileName = fileInput.files[0].name;
+      if (!fileName.toLowerCase().endsWith(".csv")) {
+        uploadResult.innerHTML = `
+          <div class="result-box error">
+            <h3>Invalid File Type</h3>
+            <p>Only <strong>.csv</strong> files are supported. You selected: ${escapeHtml(fileName)}</p>
           </div>
         `;
         return;
@@ -811,10 +894,11 @@
       const formData = new FormData();
       formData.append("file", fileInput.files[0]);
 
+      setButtonLoading(detectBtn, true, "Analyzing...");
       uploadResult.innerHTML = `
         <div class="result-box">
-          <h3>Running Detection...</h3>
-          <p>Please wait while the file is uploaded and analyzed.</p>
+          <h3><span class="spinner dark"></span>Running Detection...</h3>
+          <p>Uploading and analyzing <strong>${escapeHtml(fileName)}</strong>. This may take a moment for large files.</p>
         </div>
       `;
 
@@ -833,44 +917,47 @@
               <p>${escapeHtml(data.error || "Unknown error.")}</p>
             </div>
           `;
-          renderSummary({
-            total_transactions: 0,
-            total_flagged: 0,
-            high_risk_alerts: 0,
-            average_risk_score: 0
-          });
-          resetFlaggedTableMessage("No flagged transactions generated due to an error.");
+          renderSummary({ total_transactions: 0, total_flagged: 0 });
+          resetFlaggedTableMessage("Detection failed — see error above.");
           return;
         }
 
-        renderSummary(data);
-        renderFlaggedRows(data.flagged_rows || []);
+        const flagged = data.flagged_rows || [];
+        const trusted = data.trusted_merchants || [];
+        const highRiskCount = flagged.filter(r => Number(r.z_score) >= 2.5).length;
+
+        renderSummary({
+          total_transactions: data.total_transactions,
+          total_flagged: data.total_flagged,
+          high_risk_alerts: highRiskCount,
+        });
+        renderFlaggedRows(flagged);
+
+        const total = data.total_transactions || 0;
+        const flaggedCount = data.total_flagged || 0;
+        const rate = total > 0 ? ((flaggedCount / total) * 100).toFixed(1) : "0.0";
 
         uploadResult.innerHTML = `
           <div class="result-box success">
             <h3>Detection Complete</h3>
-            <p><strong>Total Transactions:</strong> ${escapeHtml(data.total_transactions)}</p>
-            <p><strong>Flagged Transactions:</strong> ${escapeHtml(data.total_flagged)}</p>
-            <p><strong>High-Risk Alerts:</strong> ${escapeHtml(data.high_risk_alerts)}</p>
-            <p><strong>Average Risk Score:</strong> ${escapeHtml(Number(data.average_risk_score || 0).toFixed(2))}</p>
-            <p><strong>Trusted Merchants Applied:</strong> ${escapeHtml((data.trusted_merchants || []).join(", ") || "None")}</p>
+            <p><strong>Total Transactions:</strong> ${escapeHtml(total)}</p>
+            <p><strong>Flagged:</strong> ${escapeHtml(flaggedCount)} (${rate}%)</p>
+            <p><strong>High-Risk Alerts:</strong> ${escapeHtml(highRiskCount)}</p>
+            <p><strong>Trusted Merchants Applied:</strong> ${escapeHtml(trusted.join(", ") || "None")}</p>
           </div>
         `;
       } catch (error) {
         uploadResult.innerHTML = `
           <div class="result-box error">
-            <h3>Server Error</h3>
-            <p>Something went wrong while running detection.</p>
-            <p>${escapeHtml(error.message || "Unknown error")}</p>
+            <h3>Connection Error</h3>
+            <p>Could not reach the server. Make sure it is running and try again.</p>
+            <p><em>${escapeHtml(error.message || "Unknown error")}</em></p>
           </div>
         `;
-        renderSummary({
-          total_transactions: 0,
-          total_flagged: 0,
-          high_risk_alerts: 0,
-          average_risk_score: 0
-        });
-        resetFlaggedTableMessage("No flagged transactions generated due to a server error.");
+        renderSummary({ total_transactions: 0, total_flagged: 0 });
+        resetFlaggedTableMessage("Detection failed — could not connect to server.");
+      } finally {
+        setButtonLoading(detectBtn, false);
       }
     });
 
