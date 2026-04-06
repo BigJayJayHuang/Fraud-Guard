@@ -86,8 +86,17 @@ def register_page():
             active_tab="register"
         )
 
-    session["username"] = username
-    session["user_id"] = "u1"
+    import sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "app", "fraud-dashboard"))
+    from services.auth import register as auth_register
+    result = auth_register(username, password, email)
+
+    if not result["success"]:
+        return render_template(
+            "login.html",
+            error=result["message"],
+            active_tab="register"
+        )
 
     return render_template(
         "login.html",
