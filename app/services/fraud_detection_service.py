@@ -61,6 +61,8 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
     result_df["is_anomaly"] = False
     result_df["anomaly_score"] = 0.0
     result_df["anomaly_reason"] = "Normal transaction"
+    result_df["is_recurring"] = False
+    
 
     # Rule 1: High amount anomaly
     amount_mean = result_df["amount"].mean()
@@ -88,6 +90,29 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
         .transform("count")
     )
     high_frequency_mask = result_df["hourly_transaction_count"] > 3
+
+    recurring_mask = pd.Series(False, index=result_df.index)
+
+    sorted_df = result_df.sort_values(["account_id", "merchant", "timestamp"]).copy()
+
+    for i in range(1, len(sorted_df)):
+        curr = sorted_df.iloc[i]
+        prev = sorted_df.iloc[i - 1]
+
+        same_account = curr["account_id"] == prev["account_id"]
+        same_merchant = curr["merchant"] == prev["merchant"]
+
+        if prev["amount"] == 0:
+            similar_amount = curr["amount"] == 0
+        else:
+            similar_amount = abs(curr["amount"] - prev["amount"]) / abs(prev["amount"]) <= 0.05
+
+        days_diff = (curr["timestamp"] - prev["timestamp"]).days
+        weekly_like = 6 <= days_diff <= 8
+        monthly_like = 28 <= days_diff <= 31
+
+        if same_account and same_merchant and similar_amount and (weekly_like or monthly_like):
+            recurring_mask.loc[sorted_df.index[i]] = True
 
     reasons = []
     scores = []
@@ -118,6 +143,9 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
     result_df["anomaly_reason"] = reasons
     result_df["anomaly_score"] = scores
     result_df["is_anomaly"] = result_df["anomaly_score"] > 0
+    result_df.loc[recurring_mask, "is_recurring"] = True
+    result_df.loc[recurring_mask, "is_anomaly"] = False
+    result_df.loc[recurring_mask, "anomaly_reason"] = "Recurring transaction"
 
     # Keep useful output, remove helper column
     result_df = result_df.drop(columns=["amount_score"], errors="ignore")
