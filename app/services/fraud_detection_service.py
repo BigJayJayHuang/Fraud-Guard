@@ -32,11 +32,14 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
        transaction occurs between 00:00 and 05:00
     3. High frequency anomaly:
        more than 3 transactions from the same account within the same hour
+    4. Recurring transaction recognition:
+       same account, same merchant, similar amount (±5%), weekly/monthly cadence
 
     Returns a DataFrame with standardized output fields:
     - is_flagged
     - z_score
     - reason
+    - is_recurring
     """
     validate_transaction_dataframe(df)
 
@@ -45,6 +48,7 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
         empty_df["is_flagged"] = pd.Series(dtype="bool")
         empty_df["z_score"] = pd.Series(dtype="float")
         empty_df["reason"] = pd.Series(dtype="object")
+        empty_df["is_recurring"] = pd.Series(dtype="bool")
         return empty_df
 
     result_df = df.copy()
@@ -62,12 +66,14 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
         result_df["is_flagged"] = pd.Series(dtype="bool")
         result_df["z_score"] = pd.Series(dtype="float")
         result_df["reason"] = pd.Series(dtype="object")
+        result_df["is_recurring"] = pd.Series(dtype="bool")
         return result_df
 
     # Initialize standardized output columns
     result_df["is_flagged"] = False
     result_df["z_score"] = 0.0
     result_df["reason"] = "Normal transaction"
+    result_df["is_recurring"] = False
 
     # Rule 1: High amount anomaly
     amount_mean = result_df["amount"].mean()
@@ -95,6 +101,37 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
         .transform("count")
     )
     high_frequency_mask = result_df["hourly_transaction_count"] > 3
+
+    # Rule 4: Recurring transaction recognition
+    recurring_mask = pd.Series(False, index=result_df.index)
+
+    sorted_df = result_df.sort_values(["account_id", "merchant", "timestamp"]).copy()
+
+    for i in range(1, len(sorted_df)):
+        curr = sorted_df.iloc[i]
+        prev = sorted_df.iloc[i - 1]
+
+        same_account = curr["account_id"] == prev["account_id"]
+        same_merchant = curr["merchant"] == prev["merchant"]
+
+        if prev["amount"] == 0:
+            similar_amount = curr["amount"] == 0
+        else:
+            similar_amount = (
+                abs(curr["amount"] - prev["amount"]) / abs(prev["amount"]) <= 0.05
+            )
+
+        days_diff = (curr["timestamp"] - prev["timestamp"]).days
+        weekly_like = 6 <= days_diff <= 8
+        monthly_like = 28 <= days_diff <= 31
+
+        if (
+            same_account
+            and same_merchant
+            and similar_amount
+            and (weekly_like or monthly_like)
+        ):
+            recurring_mask.loc[sorted_df.index[i]] = True
 
     reasons = []
     scores = []
@@ -127,6 +164,12 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
     result_df["reason"] = reasons
     result_df["z_score"] = scores
     result_df["is_flagged"] = result_df["z_score"] > 0
+
+    # Recurring rows should not be flagged
+    result_df.loc[recurring_mask, "is_recurring"] = True
+    result_df.loc[recurring_mask, "is_flagged"] = False
+    result_df.loc[recurring_mask, "reason"] = "Recurring transaction"
+    result_df.loc[recurring_mask, "z_score"] = 0.0
 
     # Remove helper columns that should not appear in the final response payload
     result_df = result_df.drop(
@@ -161,7 +204,7 @@ def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict
     Returns:
         A JSON-serializable dict ready for Flask jsonify().
         Each flagged row contains: transaction_id, amount, merchant,
-        timestamp, z_score, reason.
+        timestamp, z_score, reason, is_recurring.
     """
     result_df = detect_fraud(df)
 
@@ -186,6 +229,7 @@ def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict
         "is_flagged",
         "z_score",
         "reason",
+        "is_recurring",
     ]
     existing_cols = [c for c in cols if c in output_df.columns]
     records = output_df[existing_cols].to_dict(orient="records")
