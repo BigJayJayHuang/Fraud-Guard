@@ -203,19 +203,35 @@ def _extract_ml_features(df: pd.DataFrame) -> pd.DataFrame:
     """
     Build ML features from raw transaction data.
 
-    Current minimal feature set:
+    Must match the columns used in training:
     - amount
     - hour
-
-    If your team's features.csv includes more columns later,
-    update this function to match exactly.
+    - transaction_type_encoded
     """
     feature_df = df.copy()
     feature_df["timestamp"] = pd.to_datetime(feature_df["timestamp"], errors="coerce")
     feature_df["amount"] = pd.to_numeric(feature_df["amount"], errors="coerce").fillna(0)
     feature_df["hour"] = feature_df["timestamp"].dt.hour.fillna(0).astype(int)
 
-    X = feature_df[["amount", "hour"]].copy()
+    transaction_type_map = {
+        "payment": 0,
+        "transfer": 1,
+        "withdrawal": 2,
+        "deposit": 3,
+        "purchase": 4,
+        "refund": 5,
+    }
+
+    feature_df["transaction_type_encoded"] = (
+        feature_df["transaction_type"]
+        .astype(str)
+        .str.lower()
+        .map(transaction_type_map)
+        .fillna(0)
+        .astype(int)
+    )
+
+    X = feature_df[["amount", "hour", "transaction_type_encoded"]].copy()
     return X.fillna(0)
 
 

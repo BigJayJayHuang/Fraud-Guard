@@ -526,7 +526,7 @@
           <div class="stat-value" id="highRiskAlerts">{{ summary.high_risk_alerts }}</div>
         </div>
         <div class="card">
-          <div class="stat-title">Average Risk Score</div>
+          <div class="stat-title">Flag Rate</div>
           <div class="stat-value" id="averageRiskScore">{{ summary.average_risk_score }}</div>
         </div>
       </section>
@@ -590,15 +590,16 @@
                 <th>Merchant</th>
                 <th>Amount</th>
                 <th>Timestamp</th>
-                <th>Risk Score</th>
-                <th>Severity</th>
+                <th>Rule Score</th>
+                <th>ML Score</th>
+                <th>Status</th>
                 <th>Reason</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody id="flaggedTableBody">
               <tr>
-                <td colspan="8" class="muted">No flagged transactions generated yet.</td>
+                <td colspan="9" class="muted">No transactions returned yet.</td>
               </tr>
             </tbody>
           </table>
@@ -678,7 +679,7 @@
     function resetFlaggedTableMessage(message) {
       flaggedTableBody.innerHTML = `
         <tr>
-          <td colspan="8" class="muted">${escapeHtml(message || "No flagged transactions generated yet.")}</td>
+          <td colspan="9" class="muted">${escapeHtml(message || "No transactions returned yet.")}</td>
         </tr>
       `;
     }
@@ -716,7 +717,16 @@
         <p><strong>Merchant:</strong> ${escapeHtml(row.merchant)}</p>
         <p><strong>Amount:</strong> ${escapeHtml(row.amount)}</p>
         <p><strong>Timestamp:</strong> ${escapeHtml(row.timestamp)}</p>
-        <p><strong>Z-Score:</strong> ${escapeHtml(row.z_score)}</p>
+        <p><strong>Rule Flagged:</strong> ${escapeHtml(row.is_flagged)}</p>
+        <p><strong>ML Flagged:</strong> ${escapeHtml(row.ml_flagged)}</p>
+        <p><strong>Combined Flagged:</strong> ${escapeHtml(row.is_flagged_combined)}</p>
+        <p><strong>Rule Score:</strong> ${escapeHtml(row.z_score)}</p>
+        <p><strong>ML Score:</strong> ${escapeHtml(
+          row.ml_score !== undefined && row.ml_score !== null
+            ? Number(row.ml_score).toFixed(4)
+            : ""
+        )}</p>
+        <p><strong>Recurring:</strong> ${escapeHtml(row.is_recurring)}</p>
         <p><strong>Reason:</strong> ${escapeHtml(row.reason)}</p>
       `;
       detailModal.classList.add("show");
@@ -735,27 +745,46 @@
       latestFlaggedRows = rows;
 
       if (!Array.isArray(rows) || rows.length === 0) {
-        resetFlaggedTableMessage("No flagged transactions returned.");
+        resetFlaggedTableMessage("No transactions returned.");
         return;
       }
 
       flaggedTableBody.innerHTML = rows.map((row, index) => {
-        const severity = getSeverity(row.z_score);
+        let statusHtml = `<span class="pill low">Normal</span>`;
+
+        if (row.is_recurring) {
+          statusHtml = `<span class="pill low">Recurring</span>`;
+        } else if (row.is_flagged_combined) {
+          const severity = getSeverity(row.z_score);
+          statusHtml = `<span class="pill ${severity.className}">${severity.label}</span>`;
+        }
+
+        const rowStyle = row.is_recurring
+          ? `style="background-color:#f0fdf4;"`
+          : row.is_flagged_combined
+            ? `style="background-color:#fff7ed;"`
+            : "";
+
         return `
-          <tr>
+          <tr ${rowStyle}>
             <td>${escapeHtml(row.transaction_id || "ROW-" + (index + 1))}</td>
             <td>${escapeHtml(row.merchant)}</td>
             <td>${escapeHtml(row.amount)}</td>
             <td>${escapeHtml(row.timestamp)}</td>
             <td>${escapeHtml(row.z_score)}</td>
-            <td><span class="pill ${severity.className}">${severity.label}</span></td>
+            <td>${escapeHtml(
+              row.ml_score !== undefined && row.ml_score !== null
+                ? Number(row.ml_score).toFixed(4)
+                : ""
+            )}</td>
+            <td>${statusHtml}</td>
             <td>${escapeHtml(row.reason)}</td>
             <td><button class="view-btn" type="button" onclick="showRowDetail(${index})">View</button></td>
           </tr>
         `;
       }).join("");
     }
-
+    
     window.showRowDetail = function (index) {
       const row = latestFlaggedRows[index];
       if (row) openModal(row);
@@ -806,6 +835,79 @@
       }
     }
 
+    async function rerunDetectionIfFileSelected() {
+      if (!fileInput.files.length) {
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      setButtonLoading(detectBtn, true, "Analyzing...");
+      uploadResult.innerHTML = `
+        <div class="result-box">
+          <h3><span class="spinner dark"></span>Refreshing Detection...</h3>
+          <p>Re-running detection with the updated whitelist.</p>
+        </div>
+      `;
+
+      try {
+        const response = await fetch("/api/detect", {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          uploadResult.innerHTML = `
+            <div class="result-box error">
+              <h3>Detection Refresh Failed</h3>
+              <p>${escapeHtml(data.error || "Unknown error.")}</p>
+            </div>
+          `;
+          return;
+        }
+
+        const rows = data.flagged_rows || [];
+        const trusted = data.trusted_merchants || [];
+        const highRiskCount = rows.filter(r => Number(r.z_score) >= 2.5 && r.is_flagged_combined).length;
+        const recurringCount = rows.filter(r => r.is_recurring).length;
+
+        renderSummary({
+          total_transactions: data.total_transactions,
+          total_flagged: data.total_flagged,
+          high_risk_alerts: highRiskCount,
+        });
+        renderFlaggedRows(rows);
+
+        const total = data.total_transactions || 0;
+        const flaggedCount = data.total_flagged || 0;
+        const rate = total > 0 ? ((flaggedCount / total) * 100).toFixed(1) : "0.0";
+
+        uploadResult.innerHTML = `
+          <div class="result-box success">
+            <h3>Detection Complete</h3>
+            <p><strong>Total Transactions:</strong> ${escapeHtml(total)}</p>
+            <p><strong>Combined Flagged:</strong> ${escapeHtml(flaggedCount)} (${rate}%)</p>
+            <p><strong>High-Risk Alerts:</strong> ${escapeHtml(highRiskCount)}</p>
+            <p><strong>Recurring Rows:</strong> ${escapeHtml(recurringCount)}</p>
+            <p><strong>Trusted Merchants Applied:</strong> ${escapeHtml(trusted.join(", ") || "None")}</p>
+          </div>
+        `;
+      } catch (error) {
+        uploadResult.innerHTML = `
+          <div class="result-box error">
+            <h3>Detection Refresh Failed</h3>
+            <p>Could not refresh detection after whitelist update.</p>
+            <p><em>${escapeHtml(error.message || "Unknown error")}</em></p>
+          </div>
+        `;
+      } finally {
+        setButtonLoading(detectBtn, false);
+      }
+    }
+
     async function addMerchant() {
       const merchant = merchantInput.value.trim();
 
@@ -831,8 +933,9 @@
         }
 
         merchantInput.value = "";
-        showWhitelistMsg("Merchant added. Re-run detection to see updated results.", false);
-        loadWhitelist();
+        showWhitelistMsg("Merchant added. Refreshing detection results...", false);
+        await loadWhitelist();
+        await rerunDetectionIfFileSelected();
       } catch (error) {
         showWhitelistMsg("Could not reach server. Check your connection.", true);
       } finally {
@@ -857,8 +960,9 @@
           return;
         }
 
-        showWhitelistMsg("Merchant removed.", false);
-        loadWhitelist();
+        showWhitelistMsg("Merchant removed. Refreshing detection results...", false);
+        await loadWhitelist();
+        await rerunDetectionIfFileSelected();
       } catch (error) {
         showWhitelistMsg("Could not reach server. Check your connection.", true);
       }
@@ -922,16 +1026,17 @@
           return;
         }
 
-        const flagged = data.flagged_rows || [];
+        const rows = data.flagged_rows || [];
         const trusted = data.trusted_merchants || [];
-        const highRiskCount = flagged.filter(r => Number(r.z_score) >= 2.5).length;
+        const highRiskCount = rows.filter(r => Number(r.z_score) >= 2.5 && r.is_flagged_combined).length;
+        const recurringCount = rows.filter(r => r.is_recurring).length;
 
         renderSummary({
           total_transactions: data.total_transactions,
           total_flagged: data.total_flagged,
           high_risk_alerts: highRiskCount,
         });
-        renderFlaggedRows(flagged);
+        renderFlaggedRows(rows);
 
         const total = data.total_transactions || 0;
         const flaggedCount = data.total_flagged || 0;
@@ -941,8 +1046,9 @@
           <div class="result-box success">
             <h3>Detection Complete</h3>
             <p><strong>Total Transactions:</strong> ${escapeHtml(total)}</p>
-            <p><strong>Flagged:</strong> ${escapeHtml(flaggedCount)} (${rate}%)</p>
+            <p><strong>Combined Flagged:</strong> ${escapeHtml(flaggedCount)} (${rate}%)</p>
             <p><strong>High-Risk Alerts:</strong> ${escapeHtml(highRiskCount)}</p>
+            <p><strong>Recurring Rows:</strong> ${escapeHtml(recurringCount)}</p>
             <p><strong>Trusted Merchants Applied:</strong> ${escapeHtml(trusted.join(", ") || "None")}</p>
           </div>
         `;

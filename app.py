@@ -181,7 +181,7 @@ def detect():
         username = session.get("username", "unknown")
         ingest_csv(df, file.filename, uploaded_by=username)
 
-        result = detect_fraud_and_format(df)
+        result = detect_fraud_and_format(df, include_all = True)
 
         user_id = session.get("user_id", "u1")
         user = user_repo.get_by_id(user_id)
