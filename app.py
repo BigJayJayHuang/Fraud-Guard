@@ -2,7 +2,10 @@ from flask import Flask, request, jsonify, render_template, redirect, url_for, s
 import pandas as pd
 
 from app.models.database import init_db
-from app.services.fraud_detection_service import detect_fraud_and_format, REQUIRED_COLUMNS
+from app.services.fraud_detection_service import (
+    detect_fraud_and_format,
+    REQUIRED_COLUMNS,
+)
 from app.services.dataset_ingestion_service import ingest_csv
 from app.controllers.whitelist_controller import whitelist_bp, user_repo
 
@@ -86,9 +89,11 @@ def register_page():
             active_tab="register"
         )
 
-    import sys, os
+    import sys
+    import os
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "app", "fraud-dashboard"))
     from services.auth import register as auth_register
+
     result = auth_register(username, password, email)
 
     if not result["success"]:
@@ -182,7 +187,7 @@ def detect():
         user = user_repo.get_by_id(user_id)
 
         trusted_merchants = []
-        if user:
+        if user and getattr(user, "trusted_merchants", None):
             trusted_merchants = [m.lower() for m in user.trusted_merchants]
 
         if trusted_merchants:
@@ -193,6 +198,7 @@ def detect():
             result["total_flagged"] = len(result["flagged_rows"])
 
         result["trusted_merchants"] = user.trusted_merchants if user else []
+
         return jsonify(result), 200
 
     except Exception as e:

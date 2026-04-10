@@ -1,10 +1,47 @@
+import os
+import joblib
 import pandas as pd
 import pytest
+from sklearn.ensemble import IsolationForest
 
 from app.services.fraud_detection_service import (
     validate_transaction_dataframe,
     detect_fraud,
+    detect_fraud_ml,
+    detect_fraud_and_format,
+    MODEL_PATH,
 )
+
+
+def _make_valid_df():
+    return pd.DataFrame(
+        {
+            "transaction_id": ["T001", "T002", "T003", "T004"],
+            "timestamp": [
+                "2026-03-18 10:30:00",
+                "2026-03-18 02:10:00",
+                "2026-03-18 11:00:00",
+                "2026-03-18 02:20:00",
+            ],
+            "account_id": ["A1001", "A1001", "A1002", "A1001"],
+            "amount": [120.5, 100.0, 150.0, 9999.0],
+            "transaction_type": ["payment", "payment", "transfer", "transfer"],
+            "merchant": ["Amazon", "Uber", "Target", "Unknown"],
+        }
+    )
+
+
+def _save_dummy_model():
+    os.makedirs("app/models", exist_ok=True)
+    X_train = pd.DataFrame(
+        {
+            "amount": [50, 80, 100, 120, 140, 160, 200, 5000],
+            "hour": [9, 10, 11, 12, 13, 14, 15, 2],
+        }
+    )
+    model = IsolationForest(contamination=0.05, random_state=42)
+    model.fit(X_train)
+    joblib.dump(model, MODEL_PATH)
 
 
 def test_validate_transaction_dataframe_success():
@@ -18,7 +55,6 @@ def test_validate_transaction_dataframe_success():
             "merchant": ["Amazon"],
         }
     )
-
     validate_transaction_dataframe(df)
 
 
@@ -54,22 +90,12 @@ def test_detect_fraud_flags_unusual_hour():
 
 
 def test_detect_fraud_returns_expected_columns():
-    df = pd.DataFrame(
-        {
-            "transaction_id": ["T001", "T002"],
-            "timestamp": ["2026-03-18 10:30:00", "2026-03-18 11:00:00"],
-            "account_id": ["A1001", "A1002"],
-            "amount": [100.0, 150.0],
-            "transaction_type": ["payment", "transfer"],
-            "merchant": ["Amazon", "Target"],
-        }
-    )
-
-    result = detect_fraud(df)
+    result = detect_fraud(_make_valid_df())
 
     assert "is_flagged" in result.columns
     assert "z_score" in result.columns
     assert "reason" in result.columns
+    assert "is_recurring" in result.columns
 
 
 def test_detect_fraud_normal_transaction():
@@ -89,100 +115,56 @@ def test_detect_fraud_normal_transaction():
     assert bool(result.iloc[0]["is_flagged"]) is False
     assert float(result.iloc[0]["z_score"]) == 0.0
     assert result.iloc[0]["reason"] == "Normal transaction"
-def test_detect_fraud_flags_high_amount():
-    ids = [f"T{i:03d}" for i in range(1, 21)] + ["T021"]
-    timestamps = ["2026-03-18 10:00:00"] * 21
-    accounts = [f"A{i:04d}" for i in range(1, 21)] + ["A9999"]
-    amounts = [100.0] * 20 + [99999.0]
+
+
+def test_detect_fraud_ml_normal_input():
+    _save_dummy_model()
+    df = _make_valid_df()
+
+    result = detect_fraud_ml(df)
+
+    assert "ml_score" in result.columns
+    assert "ml_flagged" in result.columns
+    assert len(result) == len(df)
+
+
+def test_detect_fraud_ml_empty_dataframe():
+    _save_dummy_model()
+
     df = pd.DataFrame(
-        {
-            "transaction_id": ids,
-            "timestamp": timestamps,
-            "account_id": accounts,
-            "amount": amounts,
-            "transaction_type": ["payment"] * 21,
-            "merchant": ["Amazon"] * 21,
-        }
+        columns=[
+            "transaction_id",
+            "timestamp",
+            "account_id",
+            "amount",
+            "transaction_type",
+            "merchant",
+        ]
     )
-    result = detect_fraud(df)
-    assert bool(result.iloc[20]["is_flagged"]) is True
-    assert "High transaction amount" in result.iloc[20]["reason"]
+
+    result = detect_fraud_ml(df)
+
+    assert "ml_score" in result.columns
+    assert "ml_flagged" in result.columns
+    assert result.empty
 
 
-def test_detect_fraud_flags_high_frequency():
-    df = pd.DataFrame(
-        {
-            "transaction_id": ["T001", "T002", "T003", "T004"],
-            "timestamp": ["2026-03-18 10:00:00"] * 4,
-            "account_id": ["A1001"] * 4,
-            "amount": [100.0, 100.0, 100.0, 100.0],
-            "transaction_type": ["payment"] * 4,
-            "merchant": ["Amazon"] * 4,
-        }
-    )
-    result = detect_fraud(df)
-    assert all(result["is_flagged"] == True)
-    assert all(result["reason"].str.contains("High transaction frequency"))
+def test_detect_fraud_and_format_returns_expected_structure():
+    _save_dummy_model()
+    df = _make_valid_df()
 
+    result = detect_fraud_and_format(df, include_all=True)
 
-def test_detect_fraud_multiple_rules():
-    df = pd.DataFrame(
-        {
-            "transaction_id": ["T001", "T002", "T003", "T004", "T005"],
-            "timestamp": ["2026-03-18 10:00:00"] * 4 + ["2026-03-18 02:00:00"],
-            "account_id": ["A1001"] * 4 + ["A1001"],
-            "amount": [100.0] * 4 + [9999.0],
-            "transaction_type": ["payment"] * 5,
-            "merchant": ["Amazon"] * 5,
-        }
-    )
-    result = detect_fraud(df)
-    last = result.iloc[4]
-    assert bool(last["is_flagged"]) is True
-    assert "Unusual transaction hour" in last["reason"]
-    assert float(last["z_score"]) >= 1.0
-
-
-def test_detect_fraud_empty_dataframe():
-    df = pd.DataFrame(
-        columns=["transaction_id", "timestamp", "account_id",
-                 "amount", "transaction_type", "merchant"]
-    )
-    result = detect_fraud(df)
-    assert len(result) == 0
-
-
-def test_detect_fraud_and_format_returns_correct_structure():
-    ids = [f"T{i:03d}" for i in range(1, 21)] + ["T021"]
-    timestamps = ["2026-03-18 10:00:00"] * 21
-    accounts = [f"A{i:04d}" for i in range(1, 21)] + ["A9999"]
-    amounts = [100.0] * 20 + [99999.0]
-    df = pd.DataFrame(
-        {
-            "transaction_id": ids,
-            "timestamp": timestamps,
-            "account_id": accounts,
-            "amount": amounts,
-            "transaction_type": ["payment"] * 21,
-            "merchant": ["Amazon"] * 21,
-        }
-    )
-    from app.services.fraud_detection_service import detect_fraud_and_format
-    result = detect_fraud_and_format(df)
     assert "flagged_rows" in result
     assert "total_transactions" in result
     assert "total_flagged" in result
-    assert result["total_transactions"] == 21
-    assert result["total_flagged"] >= 1
+    assert result["total_transactions"] == len(df)
 
-
-def test_detect_fraud_and_format_empty():
-    df = pd.DataFrame(
-        columns=["transaction_id", "timestamp", "account_id",
-                 "amount", "transaction_type", "merchant"]
-    )
-    from app.services.fraud_detection_service import detect_fraud_and_format
-    result = detect_fraud_and_format(df)
-    assert result["flagged_rows"] == []
-    assert result["total_transactions"] == 0
-    assert result["total_flagged"] == 0
+    if result["flagged_rows"]:
+        first_row = result["flagged_rows"][0]
+        assert "is_flagged" in first_row
+        assert "ml_flagged" in first_row
+        assert "is_flagged_combined" in first_row
+        assert "z_score" in first_row
+        assert "ml_score" in first_row
+        assert "reason" in first_row

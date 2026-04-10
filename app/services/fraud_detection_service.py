@@ -1,3 +1,5 @@
+import os
+import joblib
 import pandas as pd
 
 
@@ -10,6 +12,8 @@ REQUIRED_COLUMNS = [
     "merchant",
 ]
 
+MODEL_PATH = "app/models/isolation_forest.pkl"
+
 
 def validate_transaction_dataframe(df: pd.DataFrame) -> None:
     """
@@ -21,25 +25,9 @@ def validate_transaction_dataframe(df: pd.DataFrame) -> None:
         raise ValueError(f"Missing required columns: {', '.join(missing_columns)}")
 
 
-def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
+def _prepare_base_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Baseline explainable fraud/anomaly detection.
-
-    Rules:
-    1. High transaction amount:
-       amount > mean + 3 * std
-    2. Unusual transaction hour:
-       transaction occurs between 00:00 and 05:00
-    3. High frequency anomaly:
-       more than 3 transactions from the same account within the same hour
-    4. Recurring transaction recognition:
-       same account, same merchant, similar amount (±5%), weekly/monthly cadence
-
-    Returns a DataFrame with standardized output fields:
-    - is_flagged
-    - z_score
-    - reason
-    - is_recurring
+    Common cleaning logic shared by rule-based and ML detection.
     """
     validate_transaction_dataframe(df)
 
@@ -67,6 +55,33 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
         result_df["z_score"] = pd.Series(dtype="float")
         result_df["reason"] = pd.Series(dtype="object")
         result_df["is_recurring"] = pd.Series(dtype="bool")
+
+    return result_df
+
+
+def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Baseline explainable fraud/anomaly detection.
+
+    Rules:
+    1. High transaction amount:
+       amount > mean + 3 * std
+    2. Unusual transaction hour:
+       transaction occurs between 00:00 and 05:00
+    3. High frequency anomaly:
+       more than 3 transactions from the same account within the same hour
+    4. Recurring transaction recognition:
+       same account, same merchant, similar amount (±5%), weekly/monthly cadence
+
+    Returns a DataFrame with standardized output fields:
+    - is_flagged
+    - z_score
+    - reason
+    - is_recurring
+    """
+    result_df = _prepare_base_dataframe(df)
+
+    if result_df.empty:
         return result_df
 
     # Initialize standardized output columns
@@ -104,7 +119,6 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
 
     # Rule 4: Recurring transaction recognition
     recurring_mask = pd.Series(False, index=result_df.index)
-
     sorted_df = result_df.sort_values(["account_id", "merchant", "timestamp"]).copy()
 
     for i in range(1, len(sorted_df)):
@@ -165,7 +179,7 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
     result_df["z_score"] = scores
     result_df["is_flagged"] = result_df["z_score"] > 0
 
-    # Recurring rows should not be flagged
+    # Recurring rows should not be flagged by rules
     result_df.loc[recurring_mask, "is_recurring"] = True
     result_df.loc[recurring_mask, "is_flagged"] = False
     result_df.loc[recurring_mask, "reason"] = "Recurring transaction"
@@ -185,41 +199,93 @@ def detect_fraud(df: pd.DataFrame) -> pd.DataFrame:
     return result_df
 
 
-def detect_fraud_from_csv(file_path: str) -> pd.DataFrame:
+def _extract_ml_features(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Load a CSV file and run baseline fraud detection.
+    Build ML features from raw transaction data.
+
+    Current minimal feature set:
+    - amount
+    - hour
+
+    If your team's features.csv includes more columns later,
+    update this function to match exactly.
     """
-    df = pd.read_csv(file_path)
-    return detect_fraud(df)
+    feature_df = df.copy()
+    feature_df["timestamp"] = pd.to_datetime(feature_df["timestamp"], errors="coerce")
+    feature_df["amount"] = pd.to_numeric(feature_df["amount"], errors="coerce").fillna(0)
+    feature_df["hour"] = feature_df["timestamp"].dt.hour.fillna(0).astype(int)
+
+    X = feature_df[["amount", "hour"]].copy()
+    return X.fillna(0)
+
+
+def detect_fraud_ml(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Run ML-based fraud detection using Isolation Forest.
+
+    Returns:
+    - ml_score
+    - ml_flagged
+    """
+    result_df = df.copy()
+
+    if result_df.empty:
+        result_df["ml_score"] = pd.Series(dtype="float")
+        result_df["ml_flagged"] = pd.Series(dtype="bool")
+        return result_df
+
+    if not os.path.exists(MODEL_PATH):
+        raise FileNotFoundError(
+            f"Model file not found at {MODEL_PATH}. Train the model first."
+        )
+
+    model = joblib.load(MODEL_PATH)
+    X = _extract_ml_features(result_df)
+
+    # sklearn convention:
+    # predict -> -1 anomaly, 1 normal
+    predictions = model.predict(X)
+    raw_scores = model.decision_function(X)
+
+    result_df["ml_score"] = raw_scores
+    result_df["ml_flagged"] = predictions == -1
+
+    return result_df
 
 
 def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict:
     """
-    Run fraud detection and format results for the /detect endpoint.
+    Run rule-based and ML-based fraud detection and format results for the /detect endpoint.
 
-    Args:
-        df: Input transactions dataframe
-        include_all: if True, include all transactions; otherwise only flagged rows
-
-    Returns:
-        A JSON-serializable dict ready for Flask jsonify().
-        Each flagged row contains: transaction_id, amount, merchant,
-        timestamp, z_score, reason, is_recurring.
+    Returns a JSON-serializable dict ready for Flask jsonify().
     """
-    result_df = detect_fraud(df)
+    rule_df = detect_fraud(df)
 
-    if result_df.empty:
+    if rule_df.empty:
         return {
             "flagged_rows": [],
             "total_transactions": 0,
             "total_flagged": 0,
         }
 
+    result_df = detect_fraud_ml(rule_df)
+
+    # Merge final decision
+    result_df["is_flagged_combined"] = (
+        result_df["is_flagged"] | result_df["ml_flagged"]
+    )
+
+    # Recurring rows should not be flagged by either path
+    result_df.loc[result_df["is_recurring"], "ml_flagged"] = False
+    result_df.loc[result_df["is_recurring"], "is_flagged_combined"] = False
+
     if "timestamp" in result_df.columns:
         result_df["timestamp"] = pd.to_datetime(result_df["timestamp"], errors="coerce")
         result_df["timestamp"] = result_df["timestamp"].dt.strftime("%Y-%m-%dT%H:%M:%S")
 
-    output_df = result_df if include_all else result_df[result_df["is_flagged"]]
+    output_df = (
+        result_df if include_all else result_df[result_df["is_flagged_combined"]]
+    )
 
     cols = [
         "transaction_id",
@@ -227,7 +293,10 @@ def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict
         "merchant",
         "timestamp",
         "is_flagged",
+        "ml_flagged",
+        "is_flagged_combined",
         "z_score",
+        "ml_score",
         "reason",
         "is_recurring",
     ]
@@ -235,7 +304,7 @@ def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict
     records = output_df[existing_cols].to_dict(orient="records")
 
     total = int(len(result_df))
-    flagged_count = int(result_df["is_flagged"].sum())
+    flagged_count = int(result_df["is_flagged_combined"].sum())
 
     return {
         "flagged_rows": records,
@@ -244,9 +313,17 @@ def detect_fraud_and_format(df: pd.DataFrame, include_all: bool = False) -> dict
     }
 
 
+def detect_fraud_from_csv(file_path: str) -> pd.DataFrame:
+    """
+    Load a CSV file and run baseline rule-based fraud detection.
+    """
+    df = pd.read_csv(file_path)
+    return detect_fraud(df)
+
+
 def detect_fraud_and_format_from_csv(file_path: str, include_all: bool = False) -> dict:
     """
-    Load a CSV file, run fraud detection, and format output for the /detect endpoint.
+    Load a CSV file, run hybrid fraud detection, and format output for the /detect endpoint.
     """
     df = pd.read_csv(file_path)
     return detect_fraud_and_format(df, include_all=include_all)
