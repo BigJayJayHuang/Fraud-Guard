@@ -17,6 +17,26 @@ def init_db() -> None:
     conn = get_db()
 
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            username    TEXT    NOT NULL UNIQUE,
+            email       TEXT    NOT NULL UNIQUE,
+            password    TEXT    NOT NULL,
+            created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS user_whitelist (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id     INTEGER NOT NULL,
+            merchant    TEXT    NOT NULL,
+            created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, merchant)
+        )
+    """)
+
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS datasets (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             dataset_id      TEXT    NOT NULL UNIQUE,

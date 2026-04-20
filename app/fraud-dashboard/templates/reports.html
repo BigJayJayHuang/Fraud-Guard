@@ -5,131 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FraudGuard — Reports</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: Arial, sans-serif;
-    }
-
-    body {
-      background-color: #f3f4f6;
-      color: #1f2937;
-    }
-
-    .nav-link {
-      color: white;
-      text-decoration: none;
-      display: block;
-    }
-
-    .nav-link:hover {
-      text-decoration: underline;
-    }
-
-    .container {
-      display: flex;
-      min-height: 100vh;
-    }
-
-    .sidebar {
-      width: 220px;
-      background-color: #0f172a;
-      color: white;
-      padding: 24px 16px;
-    }
-
-    .sidebar h2 {
-      font-size: 20px;
-      margin-bottom: 28px;
-    }
-
-    .sidebar ul {
-      list-style: none;
-    }
-
-    .sidebar ul li {
-      margin-bottom: 18px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    .main {
-      flex: 1;
-      padding: 28px;
-    }
-
-    .main h1 {
-      font-size: 24px;
-      margin-bottom: 8px;
-    }
-
-    .subtitle {
-      color: #6b7280;
-      margin-bottom: 22px;
-    }
-
-    .card {
-      background: white;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    }
-
-    .sidebar-bottom {
-      margin-top: auto;
-      padding-top: 24px;
-      border-top: 1px solid #1e293b;
-    }
-
-    .sidebar-user {
-      font-size: 14px;
-      color: #94a3b8;
-      margin-bottom: 12px;
-      word-break: break-word;
-    }
-
-    .sidebar-user strong {
-      color: white;
-    }
-
-    .logout-btn {
-      display: block;
-      width: 100%;
-      padding: 8px 12px;
-      font-size: 14px;
-      color: #f87171;
-      background: rgba(248, 113, 113, 0.1);
-      border: 1px solid rgba(248, 113, 113, 0.25);
-      border-radius: 8px;
-      cursor: pointer;
-      text-align: center;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
-
-    .logout-btn:hover {
-      background: rgba(248, 113, 113, 0.2);
-    }
-
-    @media (max-width: 768px) {
-      .container {
-        flex-direction: column;
-      }
-
-      .sidebar {
-        width: 100%;
-      }
-
-      .main {
-        padding: 18px;
-      }
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background-color: #f3f4f6; color: #1f2937; }
+    .nav-link { color: white; text-decoration: none; display: block; }
+    .nav-link:hover { text-decoration: underline; }
+    .container { display: flex; min-height: 100vh; }
+    .sidebar { width: 220px; background-color: #0f172a; color: white; padding: 24px 16px; display: flex; flex-direction: column; }
+    .sidebar h2 { font-size: 20px; margin-bottom: 28px; }
+    .sidebar ul { list-style: none; }
+    .sidebar ul li { margin-bottom: 18px; font-size: 16px; }
+    .main { flex: 1; padding: 28px; }
+    .main h1 { font-size: 24px; margin-bottom: 8px; }
+    .subtitle { color: #6b7280; margin-bottom: 22px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: white; border-radius: 14px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .stat-title { color: #6b7280; font-size: 13px; margin-bottom: 8px; font-weight: 600; }
+    .stat-value { font-size: 26px; font-weight: bold; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    .card { background: white; border-radius: 14px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .section-title { font-size: 17px; font-weight: bold; margin-bottom: 16px; }
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th, .data-table td { text-align: left; padding: 11px 10px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+    .data-table th { background-color: #f8fafc; font-weight: 700; }
+    .bar-wrap { background: #f3f4f6; border-radius: 999px; height: 10px; margin-top: 4px; overflow: hidden; }
+    .bar-fill { background: #dc2626; height: 100%; border-radius: 999px; }
+    .muted { color: #6b7280; font-size: 14px; }
+    .rate-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: bold; background: #fee2e2; color: #b91c1c; }
+    .sidebar-bottom { margin-top: auto; padding-top: 24px; border-top: 1px solid #1e293b; }
+    .sidebar-user { font-size: 14px; color: #94a3b8; margin-bottom: 12px; word-break: break-word; }
+    .sidebar-user strong { color: white; }
+    .logout-btn { display: block; width: 100%; padding: 8px 12px; font-size: 14px; color: #f87171; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25); border-radius: 8px; cursor: pointer; text-align: center; text-decoration: none; }
+    .logout-btn:hover { background: rgba(248,113,113,0.2); }
+    @media (max-width: 1100px) { .stats { grid-template-columns: repeat(2, 1fr); } .two-col { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) { .container { flex-direction: column; } .sidebar { width: 100%; } .main { padding: 18px; } .stats { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div class="container">
-    <aside class="sidebar" style="display:flex;flex-direction:column;">
+    <aside class="sidebar">
       <h2>FraudGuard</h2>
       <ul>
         <li><a href="/" class="nav-link">Dashboard</a></li>
@@ -146,11 +59,90 @@
 
     <main class="main">
       <h1>Reports</h1>
-      <p class="subtitle">Generate and view fraud analysis reports</p>
+      <p class="subtitle">Aggregated fraud analysis across all uploaded datasets</p>
 
-      <div class="card">
-        <p style="color:#6b7280;">No reports available yet. Reports will be generated after transaction data is analyzed.</p>
+      {% set total_tx = stats.total_transactions or 0 %}
+      {% set total_flagged = stats.total_flagged or 0 %}
+      {% set flag_rate = ((total_flagged / total_tx * 100) if total_tx > 0 else 0) %}
+
+      <div class="stats">
+        <div class="stat-card">
+          <div class="stat-title">Total Uploads</div>
+          <div class="stat-value">{{ stats.total_uploads or 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Total Transactions</div>
+          <div class="stat-value">{{ total_tx }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Total Flagged</div>
+          <div class="stat-value" style="color:#dc2626;">{{ total_flagged }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title">Overall Flag Rate</div>
+          <div class="stat-value" style="color:#d97706;">{{ "%.1f"|format(flag_rate) }}%</div>
+        </div>
       </div>
+
+      {% if not recent_datasets %}
+      <div class="card">
+        <p class="muted">No data yet. Upload a transaction CSV from the Dashboard to generate reports.</p>
+      </div>
+      {% else %}
+
+      <div class="two-col">
+        <div class="card">
+          <div class="section-title">Top Flagged Merchants</div>
+          {% if top_merchants %}
+          {% set max_count = top_merchants[0].flagged_count %}
+          <table class="data-table">
+            <thead>
+              <tr><th>Merchant</th><th>Flagged Count</th><th>Avg Risk Score</th></tr>
+            </thead>
+            <tbody>
+              {% for m in top_merchants %}
+              <tr>
+                <td><strong>{{ m.merchant }}</strong></td>
+                <td>
+                  {{ m.flagged_count }}
+                  <div class="bar-wrap">
+                    <div class="bar-fill" style="width:{{ ((m.flagged_count / max_count) * 100) | int }}%;"></div>
+                  </div>
+                </td>
+                <td>{{ "%.2f"|format(m.avg_score or 0) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="muted">No flagged merchants yet.</p>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <div class="section-title">Recent Dataset Summaries</div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Filename</th><th>Rows</th><th>Flagged</th><th>Flag Rate</th><th>Uploaded At</th></tr>
+            </thead>
+            <tbody>
+              {% for ds in recent_datasets %}
+              {% set ds_flag_count = ds.flagged_count or 0 %}
+              {% set ds_rate = ((ds_flag_count / ds.row_count * 100) if ds.row_count > 0 else 0) %}
+              <tr>
+                <td style="font-size:13px;">{{ ds.filename }}</td>
+                <td>{{ ds.row_count }}</td>
+                <td style="color:#dc2626;">{{ ds_flag_count }}</td>
+                <td><span class="rate-badge">{{ "%.1f"|format(ds_rate) }}%</span></td>
+                <td style="font-size:12px;color:#6b7280;">{{ ds.created_at }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% endif %}
     </main>
   </div>
 </body>

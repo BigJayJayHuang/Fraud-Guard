@@ -1,5 +1,21 @@
-transaction_id,transaction_time,amount
-TXN-001,0,120.50
-TXN-002,1,750.00
-TXN-003,2,300.25
-TXN-004,3,1200.00
+transaction_id,timestamp,account_id,amount,transaction_type,merchant
+TXN-001,2026-04-10 09:15:00,ACC100,45.99,purchase,Amazon
+TXN-002,2026-04-10 10:30:00,ACC101,120.00,purchase,Walmart
+TXN-003,2026-04-10 02:47:00,ACC102,89.50,purchase,7-Eleven
+TXN-004,2026-04-10 11:00:00,ACC103,15.00,transfer,Venmo
+TXN-005,2026-04-10 14:20:00,ACC104,9999.00,purchase,Unknown Vendor
+TXN-006,2026-04-10 03:12:00,ACC105,450.00,withdrawal,ATM-001
+TXN-007,2026-04-10 15:00:00,ACC100,55.00,purchase,Starbucks
+TXN-008,2026-04-10 15:05:00,ACC100,60.00,purchase,Starbucks
+TXN-009,2026-04-10 15:08:00,ACC100,58.00,purchase,Starbucks
+TXN-010,2026-04-10 15:12:00,ACC100,52.00,purchase,Starbucks
+TXN-011,2026-04-10 16:30:00,ACC106,200.00,payment,Netflix
+TXN-012,2026-04-11 16:30:00,ACC106,200.00,payment,Netflix
+TXN-013,2026-04-10 01:55:00,ACC107,3200.00,transfer,Offshore-Bank
+TXN-014,2026-04-10 18:00:00,ACC108,35.00,purchase,Uber
+TXN-015,2026-04-10 19:45:00,ACC109,75.00,purchase,Restaurant
+TXN-016,2026-04-17 16:30:00,ACC106,200.00,payment,Netflix
+TXN-017,2026-04-10 04:22:00,ACC110,8500.00,withdrawal,ATM-002
+TXN-018,2026-04-10 20:00:00,ACC111,150.00,purchase,Apple Store
+TXN-019,2026-04-10 20:30:00,ACC112,25.00,purchase,CVS
+TXN-020,2026-04-10 21:00:00,ACC113,500.00,transfer,Wire-Transfer

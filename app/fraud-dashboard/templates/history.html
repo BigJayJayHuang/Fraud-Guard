@@ -5,131 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FraudGuard — Transaction History</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: Arial, sans-serif;
-    }
-
-    body {
-      background-color: #f3f4f6;
-      color: #1f2937;
-    }
-
-    .nav-link {
-      color: white;
-      text-decoration: none;
-      display: block;
-    }
-
-    .nav-link:hover {
-      text-decoration: underline;
-    }
-
-    .container {
-      display: flex;
-      min-height: 100vh;
-    }
-
-    .sidebar {
-      width: 220px;
-      background-color: #0f172a;
-      color: white;
-      padding: 24px 16px;
-    }
-
-    .sidebar h2 {
-      font-size: 20px;
-      margin-bottom: 28px;
-    }
-
-    .sidebar ul {
-      list-style: none;
-    }
-
-    .sidebar ul li {
-      margin-bottom: 18px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    .main {
-      flex: 1;
-      padding: 28px;
-    }
-
-    .main h1 {
-      font-size: 24px;
-      margin-bottom: 8px;
-    }
-
-    .subtitle {
-      color: #6b7280;
-      margin-bottom: 22px;
-    }
-
-    .card {
-      background: white;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    }
-
-    .sidebar-bottom {
-      margin-top: auto;
-      padding-top: 24px;
-      border-top: 1px solid #1e293b;
-    }
-
-    .sidebar-user {
-      font-size: 14px;
-      color: #94a3b8;
-      margin-bottom: 12px;
-      word-break: break-word;
-    }
-
-    .sidebar-user strong {
-      color: white;
-    }
-
-    .logout-btn {
-      display: block;
-      width: 100%;
-      padding: 8px 12px;
-      font-size: 14px;
-      color: #f87171;
-      background: rgba(248, 113, 113, 0.1);
-      border: 1px solid rgba(248, 113, 113, 0.25);
-      border-radius: 8px;
-      cursor: pointer;
-      text-align: center;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
-
-    .logout-btn:hover {
-      background: rgba(248, 113, 113, 0.2);
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background-color: #f3f4f6; color: #1f2937; }
+    .nav-link { color: white; text-decoration: none; display: block; }
+    .nav-link:hover { text-decoration: underline; }
+    .container { display: flex; min-height: 100vh; }
+    .sidebar { width: 220px; background-color: #0f172a; color: white; padding: 24px 16px; display: flex; flex-direction: column; }
+    .sidebar h2 { font-size: 20px; margin-bottom: 28px; }
+    .sidebar ul { list-style: none; }
+    .sidebar ul li { margin-bottom: 18px; font-size: 16px; }
+    .main { flex: 1; padding: 28px; }
+    .main h1 { font-size: 24px; margin-bottom: 8px; }
+    .subtitle { color: #6b7280; margin-bottom: 22px; }
+    .card { background: white; border-radius: 14px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .section-title { font-size: 18px; font-weight: bold; margin-bottom: 16px; }
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th, .data-table td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+    .data-table th { background-color: #f8fafc; font-weight: 700; }
+    .data-table tr:hover { background-color: #f9fafb; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+    .badge-blue { background: #dbeafe; color: #1d4ed8; }
+    .badge-red { background: #fee2e2; color: #b91c1c; }
+    .expand-btn { background: #2563eb; color: white; border: none; border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+    .expand-btn:hover { background: #1d4ed8; }
+    .muted { color: #6b7280; font-size: 14px; }
+    .sidebar-bottom { margin-top: auto; padding-top: 24px; border-top: 1px solid #1e293b; }
+    .sidebar-user { font-size: 14px; color: #94a3b8; margin-bottom: 12px; word-break: break-word; }
+    .sidebar-user strong { color: white; }
+    .logout-btn { display: block; width: 100%; padding: 8px 12px; font-size: 14px; color: #f87171; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25); border-radius: 8px; cursor: pointer; text-align: center; text-decoration: none; }
+    .logout-btn:hover { background: rgba(248,113,113,0.2); }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; }
+    .pill.high { background: #fee2e2; color: #b91c1c; }
+    .pill.medium { background: #fef3c7; color: #b45309; }
+    .pill.low { background: #dbeafe; color: #1d4ed8; }
+    .pill.normal { background: #f3f4f6; color: #6b7280; }
+    .pill.recurring { background: #dcfce7; color: #166534; }
+    .tx-table-wrap { display: none; margin-top: 16px; overflow-x: auto; }
+    .tx-table-wrap.open { display: block; }
     @media (max-width: 768px) {
-      .container {
-        flex-direction: column;
-      }
-
-      .sidebar {
-        width: 100%;
-      }
-
-      .main {
-        padding: 18px;
-      }
+      .container { flex-direction: column; }
+      .sidebar { width: 100%; }
+      .main { padding: 18px; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <aside class="sidebar" style="display:flex;flex-direction:column;">
+    <aside class="sidebar">
       <h2>FraudGuard</h2>
       <ul>
         <li><a href="/" class="nav-link">Dashboard</a></li>
@@ -146,12 +68,150 @@
 
     <main class="main">
       <h1>Transaction History</h1>
-      <p class="subtitle">Browse past transaction records and uploads</p>
+      <p class="subtitle">Browse past uploaded datasets and their analysis results</p>
 
+      {% if not datasets %}
       <div class="card">
-        <p style="color:#6b7280;">No transaction history to display yet. Upload transaction data to see history here.</p>
+        <p class="muted">No uploads yet. Upload a transaction CSV from the Dashboard to see history here.</p>
       </div>
+      {% else %}
+      <div class="card">
+        <div class="section-title">Uploaded Datasets ({{ datasets | length }})</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Filename</th>
+              <th>Uploaded By</th>
+              <th>Total Rows</th>
+              <th>Uploaded At</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ds in datasets %}
+            <tr>
+              <td><strong>{{ ds.filename }}</strong></td>
+              <td>{{ ds.uploaded_by or '—' }}</td>
+              <td><span class="badge badge-blue">{{ ds.row_count }}</span></td>
+              <td>{{ ds.created_at }}</td>
+              <td>
+                <button class="expand-btn" onclick="toggleDataset('{{ ds.dataset_id }}', this)">
+                  View Transactions
+                </button>
+              </td>
+            </tr>
+            <tr id="ds-row-{{ ds.dataset_id }}">
+              <td colspan="5" style="padding:0;">
+                <div id="ds-wrap-{{ ds.dataset_id }}" class="tx-table-wrap">
+                  <div style="padding:16px;">
+                    <p class="muted" id="ds-loading-{{ ds.dataset_id }}">Loading...</p>
+                    <div id="ds-content-{{ ds.dataset_id }}"></div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
     </main>
   </div>
+
+  <script>
+    const loadedDatasets = {};
+
+    function getSeverityClass(score, isRecurring) {
+      if (isRecurring) return 'recurring';
+      const s = Number(score) || 0;
+      if (s >= 2.5) return 'high';
+      if (s >= 1.0) return 'medium';
+      if (s > 0) return 'low';
+      return 'normal';
+    }
+
+    function getSeverityLabel(score, isFlagged, isRecurring) {
+      if (isRecurring) return 'Recurring';
+      if (!isFlagged) return 'Normal';
+      const s = Number(score) || 0;
+      if (s >= 2.5) return 'High';
+      if (s >= 1.0) return 'Medium';
+      return 'Low';
+    }
+
+    async function toggleDataset(datasetId, btn) {
+      const wrap = document.getElementById('ds-wrap-' + datasetId);
+      const isOpen = wrap.classList.contains('open');
+
+      if (isOpen) {
+        wrap.classList.remove('open');
+        btn.textContent = 'View Transactions';
+        return;
+      }
+
+      wrap.classList.add('open');
+      btn.textContent = 'Hide';
+
+      if (loadedDatasets[datasetId]) return;
+
+      try {
+        const res = await fetch('/api/history/' + encodeURIComponent(datasetId));
+        const rows = await res.json();
+        loadedDatasets[datasetId] = true;
+
+        const loading = document.getElementById('ds-loading-' + datasetId);
+        const content = document.getElementById('ds-content-' + datasetId);
+        loading.style.display = 'none';
+
+        if (!rows.length) {
+          content.innerHTML = '<p class="muted">No transaction records found.</p>';
+          return;
+        }
+
+        const flaggedCount = rows.filter(r => r.is_flagged).length;
+        content.innerHTML = `
+          <p style="margin-bottom:12px;font-size:14px;color:#374151;">
+            <strong>${rows.length}</strong> transactions &nbsp;|&nbsp;
+            <strong style="color:#b91c1c;">${flaggedCount}</strong> flagged
+          </p>
+          <table class="data-table" style="font-size:13px;">
+            <thead>
+              <tr>
+                <th>Transaction ID</th>
+                <th>Merchant</th>
+                <th>Amount</th>
+                <th>Timestamp</th>
+                <th>Account</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => {
+                const cls = r.is_flagged ? getSeverityClass(r.z_score, false) : 'normal';
+                const label = getSeverityLabel(r.z_score, r.is_flagged, false);
+                const rowBg = r.is_flagged ? 'background:#fff7ed;' : '';
+                return `
+                  <tr style="${rowBg}">
+                    <td>${r.transaction_id || ''}</td>
+                    <td>${r.merchant || ''}</td>
+                    <td>$${Number(r.amount || 0).toFixed(2)}</td>
+                    <td>${r.timestamp || ''}</td>
+                    <td>${r.account_id || ''}</td>
+                    <td>${r.transaction_type || ''}</td>
+                    <td><span class="pill ${cls}">${label}</span></td>
+                    <td style="max-width:200px;word-break:break-word;">${r.reason || ''}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (e) {
+        document.getElementById('ds-loading-' + datasetId).textContent = 'Failed to load transactions.';
+      }
+    }
+  </script>
 </body>
 </html>
