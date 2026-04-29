@@ -8,7 +8,12 @@ from app.services.fraud_detection_service import (
     detect_fraud_and_format,
     REQUIRED_COLUMNS,
 )
-from app.services.dataset_ingestion_service import ingest_csv, get_all_datasets, get_transactions_by_dataset
+from app.services.dataset_ingestion_service import (
+    ingest_csv,
+    get_datasets_for_user,
+    get_transactions_by_dataset,
+    dataset_belongs_to_user,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -333,13 +338,16 @@ def remove_whitelist_api(user_id):
 @login_required
 def history_page():
     user = get_current_user()
-    datasets = get_all_datasets()
+    datasets = get_datasets_for_user(user["username"])
     return render_template("history.html", user=user, datasets=datasets)
 
 
 @app.route("/api/history/<dataset_id>")
 @login_required
 def history_transactions(dataset_id):
+    user = get_current_user()
+    if not dataset_belongs_to_user(dataset_id, user["username"]):
+        return jsonify({"error": "Not found"}), 404
     rows = get_transactions_by_dataset(dataset_id)
     return jsonify(rows), 200
 

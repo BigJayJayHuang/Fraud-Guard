@@ -156,11 +156,17 @@
 
       try {
         const res = await fetch('/api/history/' + encodeURIComponent(datasetId));
-        const rows = await res.json();
-        loadedDatasets[datasetId] = true;
-
+        const payload = await res.json();
         const loading = document.getElementById('ds-loading-' + datasetId);
         const content = document.getElementById('ds-content-' + datasetId);
+
+        if (!res.ok || !Array.isArray(payload)) {
+          loading.textContent = 'Could not load transactions.';
+          return;
+        }
+
+        const rows = payload;
+        loadedDatasets[datasetId] = true;
         loading.style.display = 'none';
 
         if (!rows.length) {
