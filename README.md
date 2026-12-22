@@ -1,153 +1,107 @@
-# Fraud Detection Dashboard — Team Oscar
+# Fraud Guard
 
-A web-based financial fraud detection application built with Flask. Upload a CSV of transactions and the system flags anomalies using both rule-based statistical methods and an Isolation Forest machine learning model.
+A Flask web app that flags suspicious financial transactions. Upload a CSV and it checks every row two ways: simple rules you can read, and an Isolation Forest machine learning model.
 
----
+Built by Team Oscar for Duke FINTECH 512 (Spring 2026).
 
-## Features
+## What it does
 
-- **User Authentication** — Register, login, and logout with secure password hashing. Rate-limited to prevent brute-force attacks.
-- **CSV Upload & Validation** — Upload transaction data in CSV format. The system validates headers and file type before processing.
-- **Rule-Based Detection** — Flags transactions with abnormal z-scores relative to historical patterns.
-- **Isolation Forest ML Scoring** — A trained machine learning model scores each transaction for anomalous behavior (`ml_score`). Results are combined with rule-based flags into a single `is_flagged_combined` field.
-- **Explainability** — Click any flagged transaction to see which features contributed to the flag.
-- **Merchant Whitelist** — Mark trusted merchants as safe. Whitelisted merchants are excluded from future flagged results.
-- **Recurring Transaction Recognition** — Transactions matching a known pattern (same account, amount ±5%, same merchant, weekly/monthly cadence) are labeled "Recurring" and excluded from anomaly flags.
+- **Accounts:** register, log in and reset a password. Passwords are stored hashed.
+- **CSV upload:** checks the required columns, then saves the data to SQLite. Uploading the same file name again replaces the earlier version.
+- **Two kinds of detection:** a transaction is flagged if either the rules or the model flags it.
+- **Reasons:** rule-based flags come with a plain-English explanation.
+- **Trusted merchants:** whitelist a merchant to hide its flagged transactions from your detection results.
+- **History, alerts and reports:** look back at past uploads, flagged transactions and the most-flagged merchants.
 
----
+### The rules
 
-## Requirements
+| Rule | Flags when |
+|------|------------|
+| High amount | Amount is more than 3 standard deviations above the file's average |
+| Unusual hour | Transaction happens between 00:00 and 05:59 |
+| High frequency | More than 3 transactions from one account in the same clock hour |
 
-- Python 3.10+
-- pip
+Repeat payments (same account and merchant, amount within 5%, weekly or monthly) are marked as recurring and not flagged.
 
----
+The model uses three inputs: amount, hour and transaction type.
 
-## Setup Instructions
+## Run it
 
-### 1. Clone the repository
-
-```bash
-git clone https://gitlab.oit.duke.edu/team-oscar/fintech-512-final-project-oscar.git
-cd fintech-512-final-project-oscar
-```
-
-### 2. Navigate to the app directory
+You need Python 3.12. Run everything from the main project folder.
 
 ```bash
-cd app/fraud-dashboard
-```
-
-### 3. Create and activate a virtual environment (recommended)
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 4. Install dependencies
-
-```bash
+python3.12 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+python app.py
 ```
 
-Dependencies include:
-- Flask 3.0.3
-- flask-cors 4.0.1
-- pandas 2.2.2
-- numpy 1.26.4
-- scikit-learn 1.5.1
-- scipy 1.13.1
-- python-dotenv 1.0.1
-- pytest 8.3.2
+Open http://localhost:5000, register an account and upload `sample_valid_transactions.csv`. The database (`fraudguard.db`) is created the first time you run the app.
 
-### 5. Run the app
+On a Mac, if port 5000 is already taken by AirPlay Receiver, use `flask --app app.py run --port 5001`.
+
+## CSV format
+
+| Column | Example |
+|--------|---------|
+| `transaction_id` | `T001` |
+| `timestamp` | `2026-04-01 14:30:00` |
+| `account_id` | `A100` |
+| `amount` | `42.50` |
+| `transaction_type` | `payment`, `transfer`, `withdrawal`, `deposit`, `purchase` or `refund` |
+| `merchant` | `Whole Foods` |
+
+Files can be up to 2 MB. There are more examples in `data/`. `data/Live_demo3.csv` is about 13 MB, so it gets rejected unless you raise `MAX_UPLOAD_BYTES` in `app.py`. `data/sample/creditcard_sample.csv` is Kaggle training data and can't be uploaded to the app.
+
+## Tests
 
 ```bash
-python3 app.py
+python -m pytest tests/ -v
 ```
 
-The app will be available at `http://localhost:5000`.
-
----
-
-## Usage Example
-
-1. Open `http://localhost:5000` in your browser.
-2. Register a new account or log in with existing credentials.
-3. Click **Upload** and select a CSV file containing transaction data.
-4. The results table displays every transaction with:
-   - `is_flagged` — rule-based flag
-   - `ml_score` — Isolation Forest anomaly score
-   - `is_flagged_combined` — flagged by either method
-   - `Recurring` badge — known recurring transactions (not flagged)
-5. Click any row to see an explainability breakdown.
-6. Click **Add to Whitelist** on a trusted merchant to suppress future flags.
-7. Re-upload the same CSV — whitelisted merchants will no longer appear as flagged.
-
-### Sample CSV format
-
-Your CSV should include the following columns:
-
-| Column | Description |
-|--------|-------------|
-| `account_id` | Unique account identifier |
-| `amount` | Transaction amount |
-| `merchant` | Merchant name |
-| `timestamp` | Transaction datetime |
-| `transaction_type` | Type of transaction (e.g. purchase, transfer) |
-
-A sample file is provided at `data/sample/creditcard_sample.csv`.
-
----
-
-## Running Tests
-
-From the **project root directory** (not `app/fraud-dashboard`):
+**The tests overwrite the real model** (`app/models/isolation_forest.pkl`) with a small dummy one, and uploads fail until you put it back:
 
 ```bash
-python3 -m pytest tests/ -v
+git checkout -- app/models/isolation_forest.pkl
 ```
 
-This runs all unit tests including:
-- `test_auth_service.py` — AuthService register, login, logout
-- `test_fraud_detection_service.py` — fraud detection logic
-- `test_dataset_ingestion.py` — CSV ingestion and validation
+To train a new model from `data/features.csv` instead, run `python app/services/train_isolation_forest.py`.
 
----
-
-## Project Structure
+## Project layout
 
 ```
-fintech-512-final-project-oscar/
-├── app/
-│   └── fraud-dashboard/
-│       ├── app.py                  # Flask app entry point
-│       ├── config.py               # App configuration
-│       ├── requirements.txt        # Python dependencies
-│       ├── models/                 # Database models
-│       ├── routes/                 # Flask route blueprints
-│       ├── services/               # Business logic
-│       │   ├── auth.py             # Authentication service
-│       │   ├── fraud_detection_service.py
-│       │   └── ...
-│       └── templates/             # HTML templates
-├── data/
-│   └── sample/
-│       └── creditcard_sample.csv  # Sample transaction data
-├── tests/                         # Unit tests
-├── conftest.py                    # Pytest path configuration
-└── Sprints/                       # Sprint documentation
+app.py                      Main app: start here
+app/
+  services/                 Fraud detection, CSV import, model training
+  models/                   Database setup and the trained model
+  fraud-dashboard/
+    templates/              The web pages the main app uses
+    app.py                  Earlier, simpler version of the app
+data/                       Demo CSVs and training features
+tests/                      Unit tests
+Sprints/                    Sprint reports and the final presentation
+threat-model/               Threat model
+log_design.md               Security logging design
 ```
 
----
+## Known limits
 
-## Team Oscar
+This is a class project, not something to run in production.
+
+- The Flask secret key is written in the code and debug mode is on.
+- Password reset only asks for a username and email.
+- Alerts and reports show data from all users, not just your own.
+- The saved model was trained with scikit-learn 1.8.0, while `requirements.txt` pins 1.5.1. It loads and runs, but with a version warning.
+- The model learned from a 500-row sample where transaction type was always 0, so that input adds little.
+
+## Team
 
 | Name | Role |
 |------|------|
-| Yifan | Data & Models |
-| Tiancheng | Detection Engine & ML |
+| Yifan | Data and models |
+| Tiancheng | Detection engine and ML |
 | Siyuan | Frontend |
-| Jason | Backend & Security |
-| Dahlia | Coordination & Documentation |
+| Jason | Backend and security |
+| Dahlia | Coordination and documentation |
+
+Training data: [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) on Kaggle.
