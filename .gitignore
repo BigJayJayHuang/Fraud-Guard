@@ -55,8 +55,7 @@ node_modules/
 fraudguard.db
 
 
-# Course documents and demo data (kept local)
-Sprints/
+# Design documents and demo data (kept local)
 threat-model/
 log_design.md
 ARCHITECTURE.md

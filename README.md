@@ -80,6 +80,7 @@ app/
 data/                       Training features and the Kaggle sample
 scripts/                    Builds the training features
 tests/                      Unit tests
+Sprints/                    Sprint reports, prototype and final presentation
 ```
 
 ## Known limits
