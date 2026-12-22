@@ -51,7 +51,7 @@ On a Mac, if port 5000 is already taken by AirPlay Receiver, use `flask --app ap
 | `transaction_type` | `payment`, `transfer`, `withdrawal`, `deposit`, `purchase` or `refund` |
 | `merchant` | `Whole Foods` |
 
-Files can be up to 2 MB. There are more examples in `data/`. `data/Live_demo3.csv` is about 13 MB, so it gets rejected unless you raise `MAX_UPLOAD_BYTES` in `app.py`. `data/sample/creditcard_sample.csv` is Kaggle training data and can't be uploaded to the app.
+Files can be up to 2 MB. To allow bigger ones, raise `MAX_UPLOAD_BYTES` in `app.py`. `data/sample/creditcard_sample.csv` is Kaggle training data and can't be uploaded to the app.
 
 ## Tests
 
@@ -77,11 +77,9 @@ app/
   fraud-dashboard/
     templates/              The web pages the main app uses
     app.py                  Earlier, simpler version of the app
-data/                       Demo CSVs and training features
+data/                       Training features and the Kaggle sample
+scripts/                    Builds the training features
 tests/                      Unit tests
-Sprints/                    Sprint reports and the final presentation
-threat-model/               Threat model
-log_design.md               Security logging design
 ```
 
 ## Known limits

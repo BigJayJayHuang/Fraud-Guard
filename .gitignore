@@ -53,3 +53,14 @@ node_modules/
 # Kaggle raw datasets
 /data/raw/
 fraudguard.db
+
+
+# Course documents and demo data (kept local)
+Sprints/
+threat-model/
+log_design.md
+ARCHITECTURE.md
+data/README.md
+data/*demo*.csv
+data/test_transactions.csv
+app/fraud-dashboard/uploads/
