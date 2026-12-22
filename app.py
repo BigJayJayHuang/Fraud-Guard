@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, render_template, redirect, url_for, session
 import pandas as pd
 import logging
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from app.models.database import init_db, get_db
@@ -13,6 +14,7 @@ from app.services.dataset_ingestion_service import (
     get_datasets_for_user,
     get_transactions_by_dataset,
     dataset_belongs_to_user,
+    sql_datasets_visible_in_reports,
 )
 
 logging.basicConfig(
@@ -21,14 +23,23 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Max multipart body size for uploads (e.g. /api/detect). Tune up if you need large demo CSVs.
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # 2 MB
+
 app = Flask(
     __name__,
     template_folder="app/fraud-dashboard/templates"
 )
 app.secret_key = "fraudguard-demo-secret-2024"
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 
 init_db()
 logger.info("Application started and database initialized")
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_request_entity_too_large(_error):
+    return jsonify({"error": "File is too large. Maximum size is 2 MB."}), 413
 
 
 # ── Auth helpers ──────────────────────────────────────────────────────────────
@@ -263,7 +274,7 @@ def detect():
         df = pd.read_csv(file)
         logger.info(f"File uploaded: filename={file.filename}, rows={len(df)}")
 
-        ingest_csv(df, file.filename, uploaded_by=user["username"])
+        ingest_csv(df, file.filename, uploaded_by=(user.get("username") or "").strip())
 
         result = detect_fraud_and_format(df, include_all=True)
 
@@ -338,7 +349,7 @@ def remove_whitelist_api(user_id):
 @login_required
 def history_page():
     user = get_current_user()
-    datasets = get_datasets_for_user(user["username"])
+    datasets = get_datasets_for_user((user.get("username") or "").strip())
     return render_template("history.html", user=user, datasets=datasets)
 
 
@@ -346,7 +357,7 @@ def history_page():
 @login_required
 def history_transactions(dataset_id):
     user = get_current_user()
-    if not dataset_belongs_to_user(dataset_id, user["username"]):
+    if not dataset_belongs_to_user(dataset_id, (user.get("username") or "").strip()):
         return jsonify({"error": "Not found"}), 404
     rows = get_transactions_by_dataset(dataset_id)
     return jsonify(rows), 200
@@ -356,15 +367,16 @@ def history_transactions(dataset_id):
 @login_required
 def alerts_page():
     user = get_current_user()
+    _vis = sql_datasets_visible_in_reports("d")
     conn = get_db()
     try:
         rows = conn.execute(
-            """
+            f"""
             SELECT t.transaction_id, t.merchant, t.amount, t.timestamp,
                    t.z_score, t.reason, t.account_id, d.filename, d.created_at as upload_time
             FROM transactions t
             JOIN datasets d ON t.dataset_id = d.dataset_id
-            WHERE t.is_flagged = 1
+            WHERE t.is_flagged = 1 AND {_vis}
             ORDER BY t.z_score DESC, d.created_at DESC
             LIMIT 200
             """
@@ -379,10 +391,11 @@ def alerts_page():
 @login_required
 def reports_page():
     user = get_current_user()
+    _vis = sql_datasets_visible_in_reports("d")
     conn = get_db()
     try:
         stats = conn.execute(
-            """
+            f"""
             SELECT
                 COUNT(DISTINCT d.dataset_id) as total_uploads,
                 SUM(d.row_count) as total_transactions,
@@ -390,26 +403,30 @@ def reports_page():
                 COUNT(DISTINCT CASE WHEN t.is_flagged=1 THEN t.merchant END) as flagged_merchants
             FROM datasets d
             LEFT JOIN transactions t ON d.dataset_id = t.dataset_id
+            WHERE {_vis}
             """
         ).fetchone()
 
         top_merchants = conn.execute(
-            """
-            SELECT merchant, COUNT(*) as flagged_count, AVG(z_score) as avg_score
-            FROM transactions
-            WHERE is_flagged = 1 AND merchant IS NOT NULL AND merchant != ''
-            GROUP BY merchant
+            f"""
+            SELECT t.merchant, COUNT(*) as flagged_count, AVG(t.z_score) as avg_score
+            FROM transactions t
+            INNER JOIN datasets d ON t.dataset_id = d.dataset_id
+            WHERE t.is_flagged = 1 AND t.merchant IS NOT NULL AND t.merchant != ''
+              AND {_vis}
+            GROUP BY t.merchant
             ORDER BY flagged_count DESC
             LIMIT 10
             """
         ).fetchall()
 
         recent_datasets = conn.execute(
-            """
+            f"""
             SELECT d.filename, d.uploaded_by, d.row_count, d.created_at,
                    SUM(t.is_flagged) as flagged_count
             FROM datasets d
             LEFT JOIN transactions t ON d.dataset_id = t.dataset_id
+            WHERE {_vis}
             GROUP BY d.dataset_id
             ORDER BY d.created_at DESC
             LIMIT 10

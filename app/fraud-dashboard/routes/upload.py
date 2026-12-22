@@ -17,7 +17,7 @@ upload_bp = Blueprint("upload", __name__)
 def handle_file_too_large(error):
     return jsonify({
         "status": "error",
-        "message": "File is too large. Maximum size is 10 MB."
+        "message": "File is too large. Maximum size is 2 MB."
     }), 413
 
 

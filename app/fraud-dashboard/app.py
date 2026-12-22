@@ -135,7 +135,7 @@ def create_app() -> Flask:
     def handle_large_file(error):
         return jsonify({
             "status": "error",
-            "message": "File is too large. Maximum size is 10 MB."
+            "message": "File is too large. Maximum size is 2 MB."
         }), 413
 
     @app.get("/alerts")
